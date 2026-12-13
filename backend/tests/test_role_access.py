@@ -5,7 +5,7 @@ from .conftest import bootstrap_owner, csrf
 def _login(client, email):
     client.get("/api/v1/auth/csrf")
     response = client.post("/api/v1/auth/login", headers=csrf(client),
-                           json={"email": email, "password": "synthetic-role-password"})
+                           json={"email": email, "password": "correct horse battery staple" if email == "owner@example.test" else "synthetic-role-password"})
     assert response.status_code == 200, response.text
 
 
