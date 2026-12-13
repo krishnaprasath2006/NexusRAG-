@@ -15,4 +15,7 @@ $content = [regex]::Replace($content, '(?m)^NEXUS_SECRET_KEY=.*$', "NEXUS_SECRET
 $content = [regex]::Replace($content, '(?m)^NEXUSRAG_BOOTSTRAP_TOKEN=.*$', "NEXUSRAG_BOOTSTRAP_TOKEN=$bootstrap")
 [System.IO.File]::WriteAllText($envPath, $content, [System.Text.UTF8Encoding]::new($false))
 Write-Host 'Local secrets written to .env. Keep that file private.'
-Write-Host "First-run owner setup token: $bootstrap"
+Write-Host 'First-run setup uses a short local code instead of the long secret.'
+$venvPython = Join-Path $repo 'backend\.venv\Scripts\python.exe'
+if (Test-Path -LiteralPath $venvPython) { & $venvPython (Join-Path $repo 'scripts\show-setup-code.py') }
+else { Write-Host 'Run .\scripts\show-setup-code.ps1 after installing Python 3.11.' }

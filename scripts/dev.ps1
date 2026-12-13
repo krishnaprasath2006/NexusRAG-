@@ -34,6 +34,10 @@ try {
     $proxy = Invoke-RestMethod "$uiUrl/api/v1/health/live" -TimeoutSec 5
     if ($proxy.status -ne 'alive') { throw 'Frontend API proxy did not reach NexusRAG.' }
     Write-Host "NexusRAG ready at $uiUrl (API $apiUrl)."
+    try {
+        $setupState = Invoke-RestMethod "$apiUrl/api/v1/auth/status" -TimeoutSec 5
+        if ($setupState.needs_bootstrap) { & $pythonExe (Join-Path $repo 'scripts/show-setup-code.py') }
+    } catch { Write-Host 'For first-time owner setup run .\scripts\show-setup-code.ps1.' }
     Write-Host 'Logs: data\logs. Status: scripts/status.ps1. Stop: scripts/stop.ps1.'
 } catch {
     foreach ($name in $started) {
