@@ -538,3 +538,12 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Readable first-run guidance without displaying local secrets through the API. */
+.setup-help { background: #eaf3f5; border: 1px solid #c9e0e5; border-radius: 7px; padding: 11px 12px; display: grid; gap: 7px; font-size: 11px; color: #385767; line-height: 1.5; }
+.setup-help code { font-size: 12px; background: white; border-radius: 4px; padding: 7px 9px; overflow-wrap: anywhere; color: #174c61; user-select: all; }
+.setup-copy { width: max-content; border: 1px solid #b8d4dc; background: white; color: #176b87; border-radius: 5px; padding: 6px 10px; font-size: 11px; cursor: pointer; }
+.setup-copy:hover { border-color: #176b87; }
+.password-toggle { display: flex; align-items: center; gap: 8px; font-size: 11px; cursor: pointer; color: #506777; width: max-content; }
+.password-toggle input { accent-color: #176b87; }
+.password-guidance { margin: -7px 0 0; font-size: 10px; color: #6b7f8b; line-height: 1.5; }

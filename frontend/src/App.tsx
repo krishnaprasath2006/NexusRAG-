@@ -372,13 +372,23 @@ function App() {
 }
 
 function AuthScreen({ mode, error, busy, onSubmit }: { mode: 'login' | 'bootstrap'; error: string; busy: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
+  const [showPassword, setShowPassword] = useState(false)
   return <div className="auth-screen"><div className="auth-story"><div className="brand-lockup"><span className="brand-glyph">N</span><div><strong>NexusRAG</strong><small>Edge archive</small></div></div><div className="auth-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="signal-core"><span /><span /><span /><span /></div><div className="art-tag art-tag-a">source / 04</div><div className="art-tag art-tag-b">local only</div></div><div className="auth-story-copy"><h1>Knowledge with a clear source.</h1><p>A private archive for the pages, policies, and runbooks your team already trusts.</p></div><div className="auth-footer">Your documents and questions stay on this machine.</div></div>
-    <section className="auth-panel"><div className="auth-form-wrap"><span className="auth-mark"><KeyRound size={18} /></span><h2>{mode === 'bootstrap' ? 'Set up this install' : 'Welcome back'}</h2><p>{mode === 'bootstrap' ? 'Create the local owner account to begin.' : 'Sign in to your private knowledge workspace.'}</p>
+    <section className="auth-panel"><div className="auth-form-wrap"><span className="auth-mark"><KeyRound size={18} /></span><h2>{mode === 'bootstrap' ? 'Create your workspace' : 'Welcome back'}</h2><p>{mode === 'bootstrap' ? 'One-time setup. Use the short code printed by your local terminal.' : 'Sign in to your private knowledge workspace.'}</p>
       <form className="form-stack" onSubmit={onSubmit}>
-        {mode === 'bootstrap' && <Field label="Setup token"><input name="bootstrap_token" type="password" autoComplete="off" required minLength={32} placeholder="Paste the token from .env" /></Field>}
+        {mode === 'bootstrap' && <>
+          <Field label="One-time setup code"><input name="bootstrap_token" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} required minLength={12} maxLength={200} placeholder="XXXXXX-XXXXXX" aria-describedby="setup-help" /></Field>
+          <div className="setup-help" id="setup-help">
+            <span>Find your code: open PowerShell in the project folder and run</span>
+            <code>.\scripts\show-setup-code.ps1</code>
+            <button type="button" className="setup-copy" onClick={() => { void navigator.clipboard?.writeText('.\scripts\show-setup-code.ps1') }}>Copy command</button>
+          </div>
+        </>}
         {mode === 'bootstrap' && <Field label="Your name"><input name="display_name" required maxLength={120} placeholder="Name shown to your team" /></Field>}
         <Field label="Email"><input name="email" type="email" autoComplete="username" required placeholder="you@company.com" /></Field>
-        <Field label="Password"><input name="password" type="password" autoComplete={mode === 'bootstrap' ? 'new-password' : 'current-password'} minLength={mode === 'bootstrap' ? 12 : 1} required placeholder={mode === 'bootstrap' ? 'At least 12 characters' : 'Your password'} /></Field>
+        <Field label="Password"><input name="password" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'bootstrap' ? 'new-password' : 'current-password'} minLength={mode === 'bootstrap' ? 8 : 1} maxLength={200} required placeholder={mode === 'bootstrap' ? 'At least 8 characters' : 'Your password'} /></Field>
+        <label className="password-toggle"><input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} /> Show password</label>
+        {mode === 'bootstrap' && <p className="password-guidance">Use 8+ characters. A longer, unique password is safer; it stays hashed on this computer.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Please wait…' : mode === 'bootstrap' ? 'Create owner account' : 'Sign in'}</button>
       </form>

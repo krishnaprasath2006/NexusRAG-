@@ -18,7 +18,7 @@ Copy-Item .env.example .env
 
 Set the generated values in `.env`. In another terminal, run `ollama pull qwen2.5:1.5b-instruct-q4_K_M` and `ollama serve`. For the optional Balanced profile, use `qwen2.5:3b` only after reviewing its distinct Qwen license terms. The Lite model registry reports a 986 MB download; downloaded model files are not included here. Initial package and model downloads need internet. After they are cached, ordinary search and inference use localhost services.
 
-Open <http://127.0.0.1:5173>. First run: create the owner at **Set up this install** with the bootstrap token from `.env`, then create a knowledge base and upload a document. Nothing is seeded with fake usage counts or credentials.
+Open <http://127.0.0.1:5173>. First run: create your owner with a name, email and password (8+ characters), and enter the short one-time code printed by `scripts/dev.ps1` or shown by `./scripts/show-setup-code.ps1`. The code is derived from the existing strong local secret; there is no need to paste the long token from `.env`. Legacy long tokens still work. Setup is available only on localhost before an owner exists. Nothing is seeded with fake usage counts or credentials.
 
 ## Development commands
 
