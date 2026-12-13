@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Activity, Archive, ArrowUpRight, BookOpenText, ChevronDown, CircleHelp, Cpu, FilePlus2,
   FileSearch2, Gauge, KeyRound, LibraryBig, LogOut, MessageSquareText, Plus, Search,
@@ -69,6 +69,9 @@ function App() {
   const [jobs, setJobs] = useState<string[]>([])
   const [jobStatus, setJobStatus] = useState<Record<string, Job>>({})
   const [privateUpload, setPrivateUpload] = useState(false)
+  // Invalidate in-flight workspace reads whenever a local mutation changes the selected KB.
+  const workspaceRevision = useRef(0)
+  const workspaceRequest = useRef(0)
 
   const selectedKb = useMemo(() => knowledgeBases.find((item) => item.id === kbId) ?? null, [knowledgeBases, kbId])
   const canEdit = selectedKb?.role === 'owner' || selectedKb?.role === 'editor'
@@ -93,12 +96,12 @@ function App() {
   }, [isAdmin])
 
   const loadWorkspace = useCallback(async () => {
-    const [bases, modelStatus] = await Promise.all([
-      api<KnowledgeBase[]>('/knowledge-bases'),
-      api<ModelState>('/models/status'),
-    ])
+    const requestId = ++workspaceRequest.current
+    const revision = workspaceRevision.current
+    // Model discovery must not delay loading the user's knowledge bases.
+    const bases = await api<KnowledgeBase[]>('/knowledge-bases')
+    if (requestId !== workspaceRequest.current || revision !== workspaceRevision.current) return
     setKnowledgeBases(bases)
-    setModel(modelStatus)
     setKbId((current) => current && bases.some((item) => item.id === current) ? current : bases[0]?.id ?? '')
   }, [])
 
@@ -129,6 +132,7 @@ function App() {
   useEffect(() => {
     if (auth !== 'ready') return
     void loadWorkspace().catch((cause) => setError(messageOf(cause)))
+    void refreshModel()
     void loadRuns()
   }, [auth, loadWorkspace, loadRuns])
 
@@ -183,11 +187,14 @@ function App() {
 
   async function signOut() {
     try { await api('/auth/logout', { method: 'POST' }) } catch { /* local cookie may already be expired */ }
+    workspaceRevision.current += 1
+    workspaceRequest.current += 1
     setUser(null); setKnowledgeBases([]); setKbId(''); setMessages([]); setAuth('login'); setView('overview')
   }
 
   async function createKb(name: string, description = '') {
     const created = await api<KnowledgeBase>('/knowledge-bases', { method: 'POST', body: { name, description } })
+    workspaceRevision.current += 1
     setKnowledgeBases((current) => [created, ...current]); setKbId(created.id); setNotice(`“${created.name}” is ready.`)
   }
 

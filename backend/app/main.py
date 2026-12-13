@@ -7,11 +7,11 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
 
 from app.api.routes import router
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.db.migration_state import schema_status
 from app.ingestion.worker import recover_interrupted_jobs, worker_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -24,9 +24,15 @@ async def lifespan(_app: FastAPI):
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     settings.faiss_index_dir.mkdir(parents=True, exist_ok=True)
     settings.model_cache_dir.mkdir(parents=True, exist_ok=True)
-    # Alembic owns schema creation. A missing migration should fail clearly at startup.
+    # Never accept a partial or outdated schema; this can silently break logout persistence.
     with SessionLocal() as db:
-        db.execute(text("SELECT 1 FROM alembic_version LIMIT 1"))
+        current_schema, revision, expected = schema_status(db)
+        if not current_schema:
+            raise RuntimeError(
+                f"Database revision is {revision or 'missing'}, but code expects {expected}. "
+                "Back up the SQLite database, stop NexusRAG, then run "
+                "'python -m alembic -c backend/alembic.ini upgrade head' from the repository root."
+            )
     recover_interrupted_jobs()
     worker = asyncio.create_task(worker_loop(), name="nexusrag-index-worker")
     _app.state.worker = worker

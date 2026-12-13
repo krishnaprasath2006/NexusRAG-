@@ -18,7 +18,7 @@ Copy-Item .env.example .env
 ./scripts/dev.ps1
 ```
 
-The first command is only for the current PowerShell process. Bootstrap installs Python dependencies and frontend packages, including FAISS CPU and FastEmbed. `new-secrets.ps1` stores random values only in ignored `.env`; keep the printed setup token private. The dev script runs the Alembic migration and starts API/Vite as hidden processes. Logs go to `data/logs`; stop them with `./scripts/stop.ps1`.
+The first command is only for the current PowerShell process. Bootstrap installs Python dependencies and frontend packages, including FAISS CPU and FastEmbed. `new-secrets.ps1` stores random values only in ignored `.env`; keep the printed setup token private. The dev script runs the Alembic migration and starts API/Vite as hidden processes. Before upgrading an existing installation, stop its running backend and back up `data/nexusrag.db` (including the WAL state; use SQLite's online backup API if the database is live). The backend now refuses to start on an outdated or missing revision instead of running with broken session-revocation tables. `/api/v1/health/ready` reports current and expected revisions, with `degraded` status when they differ. Logs go to `data/logs`; stop them with `./scripts/stop.ps1`.
 
 For local generation, install Ollama separately, then run in a terminal:
 

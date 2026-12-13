@@ -50,6 +50,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import get_db
+from app.db.migration_state import schema_status
 from app.ingestion.worker import wake_worker
 from app.rag.service import answer_query
 from app.retrieval.search import search_evidence
@@ -672,13 +673,17 @@ async def health_ready(request: Request, db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
         database = True
+        schema_current, schema_revision, schema_expected = schema_status(db)
     except Exception:
         database = False
+        schema_current, schema_revision, schema_expected = False, None, None
     model = await model_status(requested_only=False)
     worker = getattr(request.app.state, "worker", None)
     worker_ready = worker is not None and not worker.done()
     from app.retrieval.embeddings import _model
-    return {"status": "ready" if database and worker_ready else "degraded", "database": database,
+    return {"status": "ready" if database and schema_current and worker_ready else "degraded",
+            "database": database, "database_schema": "current" if schema_current else ("outdated" if database else "unavailable"),
+            "database_revision": schema_revision, "database_expected_revision": schema_expected,
             "worker": worker_ready, "embedding_model": settings.embedding_model,
             "embedding_loaded": _model.cache_info().currsize > 0, "local_model": model}
 
