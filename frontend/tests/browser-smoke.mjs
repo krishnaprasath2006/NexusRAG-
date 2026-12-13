@@ -63,7 +63,7 @@ try {
   }
   await page.goto('http://127.0.0.1:5173/')
   await page.getByText('Set up this install').waitFor({ timeout: 15000 })
-  await page.locator('input[name="bootstrap_token"]').fill('synthetic-setup-token')
+  await page.locator('input[name="bootstrap_token"]').fill('synthetic-bootstrap-token-for-ui-tests-12345')
   await page.locator('input[name="display_name"]').fill('UI Test')
   await page.locator('input[name="email"]').fill('synthetic@example.test')
   await page.locator('input[name="password"]').fill('synthetic-long-password')
