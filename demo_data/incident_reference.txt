@@ -1,0 +1,7 @@
+Queue backlog investigation
+
+When a background queue grows, compare queued item count with the worker active count and inspect the worker heartbeat timestamp. Check whether a recent deployment changed the queue name or retry policy. Review dead-letter count and downstream dependency health before changing concurrency. Preserve a small sample of redacted request IDs and timestamps for the service owner.
+
+If one payload fails repeatedly, pause only that item through the approved operations interface and open a ticket. Do not delete the queue or replay all production messages as an automated response.
+
+Example known issue: the notification worker records “delivery attempt deferred” when the downstream mail relay returns a temporary 429. The retry schedule uses a two minute backoff and a maximum of five attempts.

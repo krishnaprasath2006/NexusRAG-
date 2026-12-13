@@ -1,0 +1,82 @@
+# NexusRAG Edge AI
+
+An offline-first, local knowledge and incident assistant for small teams. It keeps document originals, embeddings, search indexes, and chat records on the machine running the app. Answers are generated only by a localhost Ollama service and include citations back to authorized source passages.
+
+This repository is a production-oriented prototype, not a security certification. See [Security](docs/SECURITY.md) and [Windows setup](docs/WINDOWS_SETUP.md) before indexing private material.
+
+## Quick start (Windows PowerShell)
+
+Requirements: Python 3.11 x64, Node.js 20.19+ (tested design target; current frontend uses Vite 8), and optionally Ollama. This agent workspace has Node.js 24 but no usable Python, Ollama, or browser installation, so the backend and local model could not be run here.
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+./scripts/bootstrap.ps1
+Copy-Item .env.example .env
+./scripts/new-secrets.ps1
+./scripts/dev.ps1
+```
+
+Set the generated values in `.env`. In another terminal, run `ollama pull qwen2.5:1.5b-instruct-q4_K_M` and `ollama serve`. For the optional Balanced profile, use `qwen2.5:3b` only after reviewing its distinct Qwen license terms. The Lite model registry reports a 986 MB download; downloaded model files are not included here. Initial package and model downloads need internet. After they are cached, ordinary search and inference use localhost services.
+
+Open <http://127.0.0.1:5173>. First run: create the owner at **Set up this install** with the bootstrap token from `.env`, then create a knowledge base and upload a document. Nothing is seeded with fake usage counts or credentials.
+
+## Development commands
+
+```powershell
+# Backend, from repository root
+.\backend\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
+.\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+
+# Frontend, from repository root
+cd frontend
+npm.cmd install
+npm.cmd run dev -- --host 127.0.0.1
+
+# Requested verification commands
+.\backend\.venv\Scripts\python.exe -m pytest backend\tests -q
+cd frontend
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+Configuration is in `.env.example`. API docs are at `/docs`; endpoint notes and examples are in [API.md](docs/API.md). Architecture and workflow are in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Linux/macOS shell
+
+Python 3.11 and Node.js 20.19+ are required. From the repository root:
+
+```sh
+python3.11 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -e 'backend[dev]'
+npm --prefix frontend install --cache .npm-cache
+cp .env.example .env
+# Generate strong random values locally for NEXUS_SECRET_KEY and NEXUSRAG_BOOTSTRAP_TOKEN.
+backend/.venv/bin/python -m alembic -c backend/alembic.ini upgrade head
+backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+# In a second terminal:
+npm --prefix frontend run dev -- --host 127.0.0.1
+```
+
+## What is included
+
+- Cookie-based login, first-run owner bootstrap, CSRF checks, knowledge-base membership roles, audit records, and document visibility checks.
+- PDF, DOCX, Markdown, text, and CSV extraction with page, heading, paragraph, or row references; upload size/type checks; a durable single-job queue.
+- BGE-small embeddings, persistent FAISS CPU indexes with a NumPy exact-search fallback, SQLite FTS5, reciprocal rank fusion, and optional MiniLM reranking.
+- Local Ollama generation, bounded one-retry query refinement for complex questions, source-only prompts, verified citation IDs, and evidence-based abstention.
+- Chat history, incident advice, benchmark runs over labeled synthetic fixtures, health/model status endpoints, and a responsive React interface.
+
+The model weights are not bundled. The user must download them explicitly. No generated answers are substituted when Ollama is missing.
+
+## Limits and verification status
+
+The current execution environment cannot run backend checks because its Python launcher points to a missing Python 3.4 interpreter; PowerShell blocks `npm.ps1` (the repo uses `npm.cmd`); dependencies are not installed; and no browser or Ollama binary is available. No hardware, inference latency, memory, retrieval benchmark, or browser result is claimed. See the completion report in the working session for the exact blocked commands and the next machine-side steps.
+
+## Interview summary
+
+“NexusRAG Edge is a private, local-first knowledge assistant for support and operations teams. It parses source-aware documents, combines dense and keyword retrieval, filters candidates by access before reranking, and uses a small local model to answer with verifiable citations or abstain. The design keeps one constrained worker and SQLite/FAISS on the workstation, then measures retrieval and system behavior instead of promising numbers.”
+
+Demo checklist: bootstrap the owner; upload the synthetic deployment runbook; ask about a 503 after deploy and open its cited source; ask an unsupported question; inspect membership restrictions; run the labeled benchmark and see actual measured values; stop Ollama and confirm search remains available while generation reports a local-model error.
+
+## Model/package notes
+
+The configured Lite model is `qwen2.5:1.5b-instruct-q4_K_M` (Qwen2.5 1.5B Instruct; Apache-2.0 for the 1.5B release). BGE `BAAI/bge-small-en-v1.5` is MIT. The optional `cross-encoder/ms-marco-MiniLM-L6-v2` is Apache-2.0. These are upstream/model-card licenses; model repackaging and distribution terms still need to be checked when redistributing downloaded artifacts. See [MODEL_OPTIMIZATION.md](docs/MODEL_OPTIMIZATION.md).

@@ -1,0 +1,1 @@
+Migration scripts define the durable SQLite schema. Run Alembic before starting the API.

@@ -1,0 +1,14 @@
+{
+  "title": "NexusRAG synthetic operations corpus",
+  "version": "1.0",
+  "license": "CC0-1.0; authored synthetic text",
+  "files": [
+    "deployment_runbook.md",
+    "credential_rotation.md",
+    "security_handbook.md",
+    "incident_reference.txt",
+    "support_sla.csv",
+    "prompt_injection_demo.txt"
+  ],
+  "safety": "No real company, customer, system, or credential data is present."
+}

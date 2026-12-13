@@ -1,0 +1,6 @@
+service,priority,first_response_minutes,update_interval_minutes,owner
+identity-api,P1,15,30,identity-on-call
+payments-worker,P1,10,20,payments-on-call
+docs-search,P2,60,120,platform-support
+staging-database,P2,60,120,data-platform
+notification-worker,P3,240,480,messaging-support
