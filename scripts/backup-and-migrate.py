@@ -11,6 +11,7 @@ through the existing application Settings.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import os
 from pathlib import Path
 import sqlite3
@@ -32,11 +33,11 @@ def backup_database(source: Path, directory: Path) -> Path:
     target = directory / f"{source.stem}.{stamp}.{uuid4().hex[:8]}.sqlite3"
     temporary = directory / (target.name + ".partial")
     try:
-        with sqlite3.connect(source.as_uri() + "?mode=ro", uri=True, timeout=30) as original:
+        with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True, timeout=30)) as original:
             check = original.execute("PRAGMA integrity_check").fetchone()
             if not check or check[0] != "ok":
                 raise RuntimeError("Source SQLite integrity check failed; migration cancelled.")
-            with sqlite3.connect(temporary) as snapshot:
+            with closing(sqlite3.connect(temporary)) as snapshot:
                 original.backup(snapshot)
                 if snapshot.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                     raise RuntimeError("Backup SQLite integrity check failed; migration cancelled.")
