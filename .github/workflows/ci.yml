@@ -25,7 +25,8 @@ jobs:
       - working-directory: frontend
         run: npm run typecheck && npm run build
   browser:
-    runs-on: ubuntu-latest
+    # Pin the OS because the Playwright release has no Ubuntu 26.04 browser build.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
