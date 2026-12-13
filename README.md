@@ -80,3 +80,9 @@ Demo checklist: bootstrap the owner; upload the synthetic deployment runbook; as
 ## Model/package notes
 
 The configured Lite model is `qwen2.5:1.5b-instruct-q4_K_M` (Qwen2.5 1.5B Instruct; Apache-2.0 for the 1.5B release). BGE `BAAI/bge-small-en-v1.5` is MIT. The optional `cross-encoder/ms-marco-MiniLM-L6-v2` is Apache-2.0. These are upstream/model-card licenses; model repackaging and distribution terms still need to be checked when redistributing downloaded artifacts. See [MODEL_OPTIMIZATION.md](docs/MODEL_OPTIMIZATION.md).
+
+## Automated verification (GitHub Actions)
+
+GitHub Actions runs backend pytest, frontend TypeScript/production build, and a Chromium UI smoke test with mocked local API replies. The UI smoke intentionally delays a stale knowledge-base list response to prevent regression of the create-workspace race. It also confirms navigation and the Documents uploader render. Mocked UI testing does **not** replace the isolated real Ollama + PDF/FAISS/FTS5 acceptance test documented in `scripts/acceptance.py`.
+
+For existing Windows users, `scripts/dev.ps1` makes an online, integrity-checked SQLite snapshot in `data/backups/` before applying database migrations. See `docs/WINDOWS_SETUP.md`. Source and tests can pass CI without proving production security, 8 GB RAM performance, GPU speed, or user-device integration.

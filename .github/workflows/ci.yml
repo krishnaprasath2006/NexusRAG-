@@ -24,3 +24,25 @@ jobs:
         run: npm ci
       - working-directory: frontend
         run: npm run typecheck && npm run build
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: npm ci
+      - working-directory: frontend
+        run: npm install --no-save --package-lock=false playwright@1.57.0
+      - working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - working-directory: frontend
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          node tests/browser-smoke.mjs

@@ -54,3 +54,11 @@ cd frontend && npm run dev -- --host 127.0.0.1
 - If search reports the embedding model is not ready, connect once to download `BAAI/bge-small-en-v1.5`, then restart with model caches available.
 - If generation reports Ollama unavailable, run `ollama list`, check the exact model tag, and verify the local service is listening. Do not change it to a network-hosted endpoint.
 - The hosted agent workspace used to assemble this repository had no working Python interpreter, no Ollama/browser installation, and no permission to query physical laptop hardware; these steps must be verified on the target Windows machine.
+
+## Upgrading an existing SQLite database safely
+
+From the repository root, stop the NexusRAG backend first. The Windows launcher now calls `scripts/backup-and-migrate.py` before it starts the API; it creates a verified, timestamped SQLite online-backup snapshot in `data/backups/` and applies Alembic head only after backup succeeds. It preserves the original file and any existing WAL state. On failure it leaves the backup available and exits with an error.
+
+For an explicit upgrade, run `backend/.venv/Scripts/python.exe scripts/backup-and-migrate.py`. If the database is new, no backup is needed. To make a backup without migrating, use `--backup-only`. Never edit or delete an older `.db` or its `-wal` file manually; only restore while the backend is stopped. Always test a restore on a *copy* first.
+
+The GitHub Actions browser smoke tests use mocked API responses and do not prove a Windows Ollama integration works. Run `scripts/acceptance.py` and `scripts/browser-acceptance.py` on the actual Windows machine after installing the model and browser tool. They use isolated synthetic test databases.

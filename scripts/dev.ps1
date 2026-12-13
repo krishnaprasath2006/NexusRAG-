@@ -17,8 +17,8 @@ try {
         Push-Location $repo
         try {
             New-Item -ItemType Directory -Force -Path (Join-Path $repo 'data') | Out-Null
-            & $pythonExe -m alembic -c backend\alembic.ini upgrade head
-            if ($LASTEXITCODE -ne 0) { throw 'Database migration failed.' }
+            & $pythonExe scripts/backup-and-migrate.py
+            if ($LASTEXITCODE -ne 0) { throw 'Database migration or backup failed; check the reported error.' }
         } finally { Pop-Location }
         $back = Start-Process -FilePath $pythonExe -ArgumentList @('-m','uvicorn','app.main:app','--app-dir','backend','--host','127.0.0.1','--port',$backendPort) -WorkingDirectory $repo -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDir 'backend.log') -RedirectStandardError (Join-Path $logDir 'backend-error.log')
         Save-OwnedProcess 'backend' $back
