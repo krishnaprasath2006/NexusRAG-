@@ -381,7 +381,7 @@ function AuthScreen({ mode, error, busy, onSubmit }: { mode: 'login' | 'bootstra
           <div className="setup-help" id="setup-help">
             <span>Find your code: open PowerShell in the project folder and run</span>
             <code>.\scripts\show-setup-code.ps1</code>
-            <button type="button" className="setup-copy" onClick={() => { void navigator.clipboard?.writeText('.\scripts\show-setup-code.ps1') }}>Copy command</button>
+            <button type="button" className="setup-copy" onClick={() => { void navigator.clipboard?.writeText('.\\scripts\\show-setup-code.ps1') }}>Copy command</button>
           </div>
         </>}
         {mode === 'bootstrap' && <Field label="Your name"><input name="display_name" required maxLength={120} placeholder="Name shown to your team" /></Field>}
