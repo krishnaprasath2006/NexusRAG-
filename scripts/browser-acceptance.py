@@ -57,10 +57,13 @@ def main():
         test.check('Browser first-run owner setup',True)
         browser('find','label','Name','fill','Engineering Runbooks')
         browser('find','role','button','click','--name','Create knowledge base')
-        browser('wait','--text','Engineering Runbooks')
         test.call('POST','/auth/login',json={'email':'ui-owner@example.test','password':test.password})
         kb=test.call('GET','/knowledge-bases')[0]['id']
         test.check('Browser knowledge base creation persists',test.call('GET',f'/knowledge-bases/{kb}')['name']=='Engineering Runbooks')
+        # A toast only proves that POST succeeded. Verify React selected the new KB.
+        selected_expr = ("document.querySelector('select[aria-label=\\\"Knowledge base\\\"]')?.value === "
+                         + json.dumps(kb) + " && !document.querySelector('.empty-workspace')")
+        browser('wait','--fn',selected_expr,'--timeout','30000')
         browser('find','role','button','click','--name','Documents','--exact')
         browser('wait','--text','Drop source documents here')
         fixture=test.directory/'browser-runbook.txt'
@@ -69,7 +72,9 @@ def main():
                            'Change the staging probe to port 8080, redeploy the canary, and verify /ready returns HTTP 200. '
                            'Historical incident AR-503-042 documented this correction.',encoding='utf-8')
         browser('upload','#document-input',str(fixture))
-        browser('wait','--text','Indexed')
+        browser('wait','--fn',"Array.from(document.querySelectorAll('.document-row')).some("
+                "row => row.textContent.includes('browser-runbook.txt') && row.textContent.includes('Indexed'))",
+                '--timeout','300000')
         test.check('Browser upload and indexing progress',bool(test.call('GET',f'/knowledge-bases/{kb}/documents')))
         browser('screenshot',str(test.directory/'documents.png'))
         browser('find','role','button','click','--name','Ask the archive','--exact')

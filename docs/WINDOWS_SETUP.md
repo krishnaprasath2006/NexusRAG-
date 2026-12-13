@@ -18,7 +18,7 @@ Copy-Item .env.example .env
 ./scripts/dev.ps1
 ```
 
-The first command is only for the current PowerShell process. Bootstrap installs Python dependencies and frontend packages, including FAISS CPU and FastEmbed. `new-secrets.ps1` stores random values only in ignored `.env`; keep the printed setup token private. The dev script runs the Alembic migration and starts API/Vite as hidden processes. Logs go to `data/logs`; stop them with `./scripts/stop.ps1`.
+The first command is only for the current PowerShell process. Bootstrap installs Python dependencies and frontend packages, including FAISS CPU and FastEmbed. `new-secrets.ps1` stores random values only in ignored `.env`; keep the printed setup token private. The dev script runs the Alembic migration and starts API/Vite as hidden processes. Before upgrading an existing installation, stop its running backend and back up `data/nexusrag.db` (including the WAL state; use SQLite's online backup API if the database is live). The backend now refuses to start on an outdated or missing revision instead of running with broken session-revocation tables. `/api/v1/health/ready` reports current and expected revisions, with `degraded` status when they differ. Logs go to `data/logs`; stop them with `./scripts/stop.ps1`.
 
 For local generation, install Ollama separately, then run in a terminal:
 
@@ -54,3 +54,11 @@ cd frontend && npm run dev -- --host 127.0.0.1
 - If search reports the embedding model is not ready, connect once to download `BAAI/bge-small-en-v1.5`, then restart with model caches available.
 - If generation reports Ollama unavailable, run `ollama list`, check the exact model tag, and verify the local service is listening. Do not change it to a network-hosted endpoint.
 - The hosted agent workspace used to assemble this repository had no working Python interpreter, no Ollama/browser installation, and no permission to query physical laptop hardware; these steps must be verified on the target Windows machine.
+
+## Upgrading an existing SQLite database safely
+
+From the repository root, stop the NexusRAG backend first. The Windows launcher now calls `scripts/backup-and-migrate.py` before it starts the API; it creates a verified, timestamped SQLite online-backup snapshot in `data/backups/` and applies Alembic head only after backup succeeds. It preserves the original file and any existing WAL state. On failure it leaves the backup available and exits with an error.
+
+For an explicit upgrade, run `backend/.venv/Scripts/python.exe scripts/backup-and-migrate.py`. If the database is new, no backup is needed. To make a backup without migrating, use `--backup-only`. Never edit or delete an older `.db` or its `-wal` file manually; only restore while the backend is stopped. Always test a restore on a *copy* first.
+
+The GitHub Actions browser smoke tests use mocked API responses and do not prove a Windows Ollama integration works. Run `scripts/acceptance.py` and `scripts/browser-acceptance.py` on the actual Windows machine after installing the model and browser tool. They use isolated synthetic test databases.
