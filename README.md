@@ -6,7 +6,7 @@ This repository is a production-oriented prototype, not a security certification
 
 ## Quick start (Windows PowerShell)
 
-Requirements: Python 3.11 x64, Node.js 20.19+ (tested design target; current frontend uses Vite 8), and optionally Ollama. This agent workspace has Node.js 24 but no usable Python, Ollama, or browser installation, so the backend and local model could not be run here.
+Requirements: Python 3.11 x64, Node.js 20.19+ (tested design target; current frontend uses Vite 8), and optionally Ollama. GitHub Actions validates the backend test suite, frontend production build, and Chromium UI smoke using synthetic API fixtures. Real-model performance and user-device compatibility require local verification.
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
@@ -69,7 +69,7 @@ The model weights are not bundled. The user must download them explicitly. No ge
 
 ## Limits and verification status
 
-The current execution environment cannot run backend checks because its Python launcher points to a missing Python 3.4 interpreter; PowerShell blocks `npm.ps1` (the repo uses `npm.cmd`); dependencies are not installed; and no browser or Ollama binary is available. No hardware, inference latency, memory, retrieval benchmark, or browser result is claimed. See the completion report in the working session for the exact blocked commands and the next machine-side steps.
+GitHub CI passed 26 backend tests, the frontend TypeScript/production build, and a real Chromium UI smoke that uses synthetic API responses (December 13, 2026). Prior Windows verification ran isolated PDF/FAISS/FTS5/Ollama acceptance checks; see `docs/VERIFICATION_REPORT.md` for their results and limitations. The current commit has not been retested with real Ollama on the user's physical laptop. There is no production security certification or 8 GB RAM performance guarantee.
 
 ## Interview summary
 
