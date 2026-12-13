@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.core.access import require_document, require_kb, visible_document_filter
 from app.core.config import settings
+from app.core.pairing import owner_setup_code, setup_allowed, record_setup_failure, clear_setup_failures
 from app.core.security import (
     COOKIE_NAME,
     CSRF_COOKIE,
@@ -125,12 +126,23 @@ def get_csrf(request: Request):
 @router.post("/auth/bootstrap", status_code=201)
 def bootstrap(payload: BootstrapRequest, request: Request, db: Session = Depends(get_db)):
     verify_csrf(request)
-    if not settings.nexusrag_bootstrap_token or len(settings.nexusrag_bootstrap_token) < 32:
-        raise HTTPException(status_code=503, detail={"code": "bootstrap_not_configured", "message": "Set a random NEXUSRAG_BOOTSTRAP_TOKEN in .env before first setup."})
-    if not __import__("secrets").compare_digest(payload.bootstrap_token, settings.nexusrag_bootstrap_token):
-        raise HTTPException(status_code=403, detail={"code": "invalid_bootstrap_token", "message": "The setup token is invalid."})
+    if request.client and request.client.host not in {"127.0.0.1", "::1", "testclient"}:
+        raise HTTPException(status_code=403, detail={"code": "local_setup_only", "message": "Set up the owner on this computer."})
     if db.scalar(select(User.id).limit(1)) is not None:
         raise HTTPException(status_code=409, detail={"code": "already_initialized", "message": "This install already has an owner."})
+    short_code = owner_setup_code(settings.nexusrag_bootstrap_token)
+    if short_code is None:
+        raise HTTPException(status_code=503, detail={"code": "bootstrap_not_configured", "message": "On a new install, run scripts/new-secrets.ps1 then restart."})
+    if not setup_allowed(request):
+        raise HTTPException(status_code=429, detail={"code": "setup_rate_limited", "message": "Too many incorrect codes. Try again in 15 minutes."})
+    supplied = payload.bootstrap_token.strip()
+    safe_equal = __import__("secrets").compare_digest
+    is_code = safe_equal(supplied.upper().replace("-", "").replace(" ", ""), short_code.replace("-", ""))
+    is_legacy = safe_equal(supplied, settings.nexusrag_bootstrap_token)
+    if not (is_code or is_legacy):
+        record_setup_failure(request)
+        raise HTTPException(status_code=403, detail={"code": "invalid_bootstrap_token", "message": "Incorrect code. Run scripts/show-setup-code.ps1 in PowerShell."})
+    clear_setup_failures(request)
     user = User(email=payload.email, password_hash=hash_password(payload.password), display_name=payload.display_name.strip(), role="admin")
     db.add(user)
     audit(db, None, "install.bootstrap", "user")
