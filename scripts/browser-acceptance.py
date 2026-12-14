@@ -50,7 +50,7 @@ def main():
             time.sleep(.2)
         else: raise RuntimeError('Test frontend did not become ready; inspect its frontend.log.')
         browser('open','http://127.0.0.1:5174')
-        browser('wait','--text','Set up this install')
+        browser('wait','--text','Create your workspace')
         fill_secret_fields({'bootstrap_token':test.token,'display_name':'UI Acceptance Owner','email':'ui-owner@example.test','password':test.password})
         browser('find','role','button','click','--name','Create owner account')
         browser('wait','--text','Start with a knowledge base')
