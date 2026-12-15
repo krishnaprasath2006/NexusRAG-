@@ -86,3 +86,8 @@ def test_guest_start_rate_limit_and_model_error(client, monkeypatch):
     result = client.post(BASE + "/ask", headers=csrf(client), json={"query": "HTTP 503"})
     assert result.status_code == 503 and "internal test exception" not in result.text
     assert guest._generating is False
+
+
+@pytest.mark.parametrize("question,source_id", [("What should I check for HTTP 503?", "S1"), ("How long are backups kept?", "S4"), ("When are knowledge documents reviewed?", "S3")])
+def test_suggested_questions_retrieve_expected_source(question, source_id):
+    assert guest.retrieve(question)[0]["source_id"] == source_id

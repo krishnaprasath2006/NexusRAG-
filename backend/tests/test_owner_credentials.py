@@ -30,6 +30,7 @@ def test_rotation_preserves_owner_kb_rejects_old_password_and_sessions(client, d
     result = client.post("/api/v1/auth/login", headers=csrf(client), json={"email": "newowner@example.test", "password": "NewStrongSyntheticPassword12"})
     assert result.status_code == 200 and result.json()["user"]["id"] == owner["id"]
     assert client.get(f"/api/v1/knowledge-bases/{kb['id']}").json()["name"] == "Existing private archive"
+    client.cookies.clear()
     client.cookies.set("nexusrag_access", old_session)
     assert client.get("/api/v1/auth/me").status_code == 401
 

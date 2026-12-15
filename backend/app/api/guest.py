@@ -37,7 +37,12 @@ DOCUMENTS = (
      "The fictional Atlas service keeps daily backups for 14 days. "
      "A monthly restore exercise verifies that a backup can be recovered before it is needed."},
 )
-STOP = frozenset("what when where which should could would does after about please with from that this have there then how the and for are was were can its into why who they their your our not been has but will documented demo fictional atlas tell give explain first".split())
+STOP = frozenset("what when where which should could would does after about please with from that this have there then how the and for are was were can its into why who they their your our not been has but will documented demo fictional atlas tell give explain first long".split())
+ALIASES = {"kept": "keep", "keeps": "keep", "keeping": "keep", "checked": "check", "checking": "check", "reviews": "review", "reviewed": "review", "backups": "backup"}
+
+
+def terms_of(value: str) -> set[str]:
+    return {ALIASES.get(word, word) for word in re.findall(r"[a-z0-9]{2,}", value.lower()) if word not in STOP}
 
 
 @dataclass
@@ -124,7 +129,7 @@ class Question(BaseModel):
 
 def retrieve(query: str) -> list[dict]:
     # A tiny, deterministic lexical retriever for four fixed synthetic passages.
-    terms = {word for word in re.findall(r"[a-z0-9]{2,}", query.lower()) if word not in STOP}
+    terms = terms_of(query)
     if not terms:
         return []
     identifiers = re.findall(r"\b[A-Za-z][A-Za-z0-9]*[-_][A-Za-z0-9_-]*\d[A-Za-z0-9_-]*\b", query)
@@ -132,7 +137,7 @@ def retrieve(query: str) -> list[dict]:
         return []
     ranked = []
     for doc in DOCUMENTS:
-        words = set(re.findall(r"[a-z0-9]{2,}", (doc["filename"] + " " + doc["section"] + " " + doc["text"]).lower()))
+        words = terms_of(doc["filename"] + " " + doc["section"] + " " + doc["text"])
         overlap = len(terms & words)
         if overlap and overlap / len(terms) >= 0.5:
             ranked.append((overlap, doc))
