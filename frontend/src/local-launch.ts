@@ -5,10 +5,13 @@ import { api, type User } from './api'
 const hash = new URLSearchParams(window.location.hash.slice(1))
 const grant = hash.get('workspace')
 if (grant) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
-let exchange: Promise<{ user: User }> | undefined
+let exchange: Promise<{ user: User; open_account_setup?: boolean }> | undefined
 
-export function consumeLocalLaunch(): Promise<{ user: User }> | undefined {
+export function consumeLocalLaunch(): Promise<{ user: User; open_account_setup?: boolean }> | undefined {
   if (!grant) return undefined
-  exchange ??= api<{ user: User }>('/auth/local-launch', { method: 'POST', body: { grant } })
+  exchange ??= api<{ user: User; open_account_setup?: boolean }>('/auth/local-launch', { method: 'POST', body: { grant } }).then(result => {
+    if (result.open_account_setup) window.location.replace('/?account=1')
+    return result
+  })
   return exchange
 }

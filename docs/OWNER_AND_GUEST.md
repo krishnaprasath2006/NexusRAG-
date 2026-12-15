@@ -1,6 +1,10 @@
 # Owner credentials and guest access
 
-## Change the existing owner's email and password
+## Change the existing owner's email and password in your browser
+
+On your private Windows PC, close any running NexusRAG server and double-click **Set-New-Account.cmd** in the project folder. The launcher builds the UI and uses the existing signed, one-time desktop launch to open the account form. Enter a new email and password (minimum six characters), confirm, and save. Your old credentials and sessions become invalid only when the change succeeds. No old password, Gmail or OTP is required. If already signed in as the owner, use Change owner account in the sidebar. An anonymous or guest browser cannot change the owner. Six-character passwords are permitted for this localhost demo; a longer unique password is safer, especially on shared or enterprise systems.
+
+### Optional terminal utility
 
 Stop the application first (Ctrl+C for the foreground release). On your private Windows account, after pulling the release and migrating the existing database, run:
 
@@ -9,7 +13,7 @@ cd "D:\NexusRAG AI"
 .\backend\.venv\Scripts\python.exe scripts\change-owner-credentials.py
 ```
 
-Enter a new email and a new unique password of at least 12 characters; confirm the password and type YES. Password input is hidden. The utility checks for an existing current file-based SQLite database, creates a verified backup, and updates the sole active owner's existing row in a transaction. The user ID, ownership, memberships, documents and chat history are unchanged. Old password-bound JWTs and launch grants become invalid; pending OTPs are removed. Historical protected backups may still contain the old hashed credentials, so keep backups private. No Gmail configuration is required. The new address is not verified by this local utility; it must be an inbox you control if you use email recovery later.
+Enter a new email and a new unique password of at least 6 characters; confirm the password and type YES. Password input is hidden. The utility checks for an existing current file-based SQLite database, creates a verified backup, and updates the sole active owner's existing row in a transaction. The user ID, ownership, memberships, documents and chat history are unchanged. Old password-bound JWTs and launch grants become invalid; pending OTPs are removed. Historical protected backups may still contain the old hashed credentials, so keep backups private. No Gmail configuration is required. The new address is not verified by this local utility; it must be an inbox you control if you use email recovery later.
 
 Build the UI if necessary and use scripts/start-release.ps1 to test normal sign-in with new credentials, or scripts/start-workspace.ps1 for local passwordless launch. Do not publish credentials, .env files or backups.
 

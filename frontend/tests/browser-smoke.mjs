@@ -30,6 +30,13 @@ try {
     if (path === '/auth/me') return send(route, loggedIn
       ? { user: { id: 'u1', email: 'synthetic@example.test', display_name: 'UI Test', role: 'admin' } }
       : { detail: { message: 'Sign in' } }, loggedIn ? 200 : 401)
+    if (path === '/auth/owner-credentials' && method === 'POST') {
+      const data = request.postDataJSON()
+      assert.equal(data.email, 'newowner@example.test')
+      assert.equal(data.password, 'New123')
+      loggedIn = false
+      return send(route, { changed: true })
+    }
     if (path === '/guest/start' && method === 'POST') {
       guestStarts++; loggedIn = false
       return send(route, { expires_in: 1800, remaining: 10, documents: [demoDoc] })
@@ -148,7 +155,7 @@ try {
   await page.getByLabel('Registered email').fill('synthetic@example.test')
   await page.getByRole('button', { name: 'Send OTP' }).click()
   await page.getByLabel('6-digit OTP').fill('000000')
-  await page.getByLabel('New password (12+ characters)', { exact: true }).fill('SyntheticNewPassword12')
+  await page.getByLabel('New password (6+ characters)', { exact: true }).fill('SyntheticNewPassword12')
   await page.getByLabel('Confirm new password').fill('SyntheticNewPassword12')
   await page.getByRole('button', { name: 'Reset password', exact: true }).click()
   await page.getByRole('alert').filter({ hasText: 'Incorrect or expired code.' }).waitFor()
@@ -180,6 +187,14 @@ try {
   assert.equal(new URL(page.url()).hash, '', 'One-time grant must leave the address bar')
   assert.equal(await page.getByText('Welcome back').count(), 0)
   console.log('PASS: local workspace opens directly with a single grant exchange')
+  await page.getByRole('link', { name: 'Change owner account' }).click()
+  await page.getByLabel('New email').fill('newowner@example.test')
+  await page.getByLabel('New password (6+ characters)', { exact: true }).fill('New123')
+  await page.getByLabel('Confirm password').fill('New123')
+  await page.getByRole('checkbox', { name: 'Replace my old owner credentials' }).check()
+  await page.getByRole('button', { name: 'Save new account' }).click()
+  await page.getByText('New owner credentials saved.').waitFor()
+  console.log('PASS: browser owner account replacement with six-character password')
   assert.deepEqual(errors, [], 'The React app emitted page errors')
   console.log('PASS: Chromium first-run, stale KB response, Documents, chat, incidents, settings, no JS exceptions')
 } finally {
