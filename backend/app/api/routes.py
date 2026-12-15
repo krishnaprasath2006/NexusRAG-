@@ -137,8 +137,8 @@ def bootstrap(payload: BootstrapRequest, request: Request, db: Session = Depends
         raise HTTPException(status_code=429, detail={"code": "setup_rate_limited", "message": "Too many incorrect codes. Try again in 15 minutes."})
     supplied = payload.bootstrap_token.strip()
     safe_equal = __import__("secrets").compare_digest
-    is_code = safe_equal(supplied.upper().replace("-", "").replace(" ", ""), short_code.replace("-", ""))
-    is_legacy = safe_equal(supplied, settings.nexusrag_bootstrap_token)
+    is_code = safe_equal(supplied.upper().replace("-", "").replace(" ", "").encode("utf-8"), short_code.replace("-", "").encode("ascii"))
+    is_legacy = safe_equal(supplied.encode("utf-8"), settings.nexusrag_bootstrap_token.encode("utf-8"))
     if not (is_code or is_legacy):
         record_setup_failure(request)
         raise HTTPException(status_code=403, detail={"code": "invalid_bootstrap_token", "message": "Incorrect code. Run scripts/show-setup-code.ps1 in PowerShell."})
@@ -656,7 +656,7 @@ def _redact_log(text_value: str) -> str:
 @router.post("/incidents/analyze")
 async def analyze_incident(payload: IncidentRequest, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     verify_csrf(request)
-    description = payload.description.strip()
+    description = _redact_log(payload.description.strip())
     logs = _redact_log(payload.redacted_logs)
     result = await answer_query(db, user, payload.kb_id, description, mode="agentic", incident=True, incident_context=logs)
     passages = result['answer'] if not result['abstained'] else 'No supporting passages were found.'

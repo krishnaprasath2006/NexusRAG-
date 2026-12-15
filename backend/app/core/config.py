@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: str = "development"
+    serve_frontend: bool = False
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
     database_url: str = "sqlite:///./data/nexusrag.db"
@@ -68,9 +69,14 @@ class Settings(BaseSettings):
     @field_validator("ollama_base_url")
     @classmethod
     def local_model_server_only(cls, value: str) -> str:
-        host = urlparse(value).hostname
-        if host not in {"127.0.0.1", "localhost", "::1"}:
-            raise ValueError("Inference must use a localhost Ollama endpoint")
+        parsed = urlparse(value)
+        if (parsed.scheme not in {"http", "https"} or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+                or parsed.username is not None or parsed.password is not None or parsed.query
+                or parsed.fragment or parsed.path not in {"", "/"}):
+            raise ValueError("Inference must use a localhost HTTP(S) Ollama origin")
+        # Accessing port validates malformed/out-of-range port values.
+        if parsed.port == 0:
+            raise ValueError("Ollama port must be nonzero")
         return value.rstrip("/")
 
     def validate_secrets(self) -> None:

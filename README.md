@@ -20,6 +20,10 @@ Set the generated values in `.env`. In another terminal, run `ollama pull qwen2.
 
 Open <http://127.0.0.1:5173>. First run: create your owner with a name, email and password (8+ characters), and enter the short one-time code printed by `scripts/dev.ps1` or shown by `./scripts/show-setup-code.ps1`. The code is derived from the existing strong local secret; there is no need to paste the long token from `.env`. Legacy long tokens still work. Setup is available only on localhost before an owner exists. Nothing is seeded with fake usage counts or credentials.
 
+## Compiled local release (Windows)
+
+For a normal local deployment, stop development services, build once, and run FastAPI with the compiled React assets on the same loopback origin. See [Local release and validation gates](docs/LOCAL_RELEASE.md). This removes the need for a running Vite development server.
+
 ## Development commands
 
 ```powershell

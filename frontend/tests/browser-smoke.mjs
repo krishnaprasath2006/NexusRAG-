@@ -90,6 +90,25 @@ try {
   await page.getByRole('button', { name: 'Local settings', exact: true }).click()
   await page.getByText('Local inference').waitFor()
 
+  for (const viewport of [{ width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 700 }]) {
+    await page.setViewportSize(viewport)
+    await page.getByRole('button', { name: 'Documents', exact: true }).click()
+    await page.getByText('Drop source documents here').waitFor()
+    await page.getByRole('button', { name: 'Ask the archive', exact: true }).click()
+    await page.getByLabel('Your question').waitFor()
+    await page.locator('button[title="Sign out"]').waitFor({ state: 'visible' })
+    if (viewport.width <= 650) {
+      const navigationFits = await page.locator('.primary-nav .nav-item').evaluateAll(items =>
+        items.every(item => {
+          const label = item.querySelector('span')
+          const rect = item.getBoundingClientRect()
+          return label && label.scrollWidth <= label.clientWidth + 1 &&
+            rect.left >= 0 && rect.right <= window.innerWidth + 1
+        }))
+      assert.equal(navigationFits, true, 'Mobile navigation labels must fit without clipping')
+    }
+    console.log('PASS: responsive navigation and sign-out visibility at ' + viewport.width + 'px')
+  }
   assert.deepEqual(errors, [], 'The React app emitted page errors')
   console.log('PASS: Chromium first-run, stale KB response, Documents, chat, incidents, settings, no JS exceptions')
 } finally {

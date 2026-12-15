@@ -1,12 +1,15 @@
 import asyncio
 import logging
+import re
 import uuid
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
 from app.core.config import settings
@@ -46,7 +49,12 @@ async def lifespan(_app: FastAPI):
             pass
 
 
-app = FastAPI(title="NexusRAG Edge AI", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="NexusRAG Edge AI", version="0.1.0", lifespan=lifespan,
+    docs_url=None if settings.serve_frontend else "/docs",
+    redoc_url=None if settings.serve_frontend else "/redoc",
+    openapi_url=None if settings.serve_frontend else "/openapi.json",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
@@ -56,14 +64,37 @@ app.add_middleware(
 )
 
 
+_LOCAL_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?", re.I)
+_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
+
+
+def security_headers(request: Request, response):
+    response.headers["X-Request-ID"] = getattr(request.state, "request_id", "unknown")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if settings.serve_frontend:
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+            "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        )
+    return response
+
+
 @app.middleware("http")
 async def request_id_middleware(request: Request, call_next):
-    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
-    request.state.request_id = request_id
-    response = await call_next(request)
-    response.headers["X-Request-ID"] = request_id
-    response.headers["Cache-Control"] = "no-store"
-    return response
+    supplied = request.headers.get("x-request-id", "")
+    request.state.request_id = supplied if _REQUEST_ID.fullmatch(supplied) else str(uuid.uuid4())
+    hosts = request.headers.getlist("host")
+    # DNS-rebinding defense: the local service must not serve arbitrary Host names.
+    test_host = request.client and request.client.host == "testclient" and hosts == ["testserver"]
+    if len(hosts) != 1 or (not test_host and not _LOCAL_HOST.fullmatch(hosts[0])):
+        return security_headers(request, JSONResponse(
+            status_code=400, content={"detail": {"code": "invalid_host", "message": "Use the localhost application address."}},
+        ))
+    return security_headers(request, await call_next(request))
 
 
 @app.exception_handler(RequestValidationError)
@@ -79,15 +110,25 @@ async def validation_error_handler(request: Request, _exc: RequestValidationErro
 async def internal_error_handler(request: Request, _exc: Exception):
     request_id = getattr(request.state, "request_id", "unknown")
     logger.error("Unhandled request error request_id=%s method=%s", request_id, request.method)
-    return JSONResponse(
+    return security_headers(request, JSONResponse(
         status_code=500,
         content={"detail": {"code": "internal_error", "message": "The request could not be completed."}, "request_id": request_id},
-    )
+    ))
 
 
 app.include_router(router)
 
 
-@app.get("/")
-def root():
-    return {"name": "NexusRAG Edge AI", "docs": "/docs", "health": "/api/v1/health/live"}
+def mount_frontend(application: FastAPI, directory: Path):
+    """Serve compiled UI only; API routes must be registered first."""
+    if not (directory / "index.html").is_file():
+        raise RuntimeError("Frontend build missing. Run npm.cmd run build from frontend.")
+    application.mount("/", StaticFiles(directory=directory, html=True), name="frontend")
+
+
+if settings.serve_frontend:
+    mount_frontend(app, Path(__file__).resolve().parents[2] / "frontend" / "dist")
+else:
+    @app.get("/")
+    def root():
+        return {"name": "NexusRAG Edge AI", "docs": "/docs", "health": "/api/v1/health/live"}

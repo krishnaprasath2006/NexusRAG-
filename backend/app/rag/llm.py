@@ -3,12 +3,28 @@ import asyncio
 import re
 import logging
 from contextvars import ContextVar
+from contextlib import asynccontextmanager
 
 import httpx
 
 from app.core.config import settings
 
 _generation_lock = asyncio.Lock()
+GENERATION_QUEUE_TIMEOUT_SECONDS = 20
+
+
+@asynccontextmanager
+async def _generation_slot():
+    """One local inference at a time; bound the wait on a busy 8 GB host."""
+    try:
+        await asyncio.wait_for(_generation_lock.acquire(), timeout=GENERATION_QUEUE_TIMEOUT_SECONDS)
+    except TimeoutError:
+        raise RuntimeError("Local model is busy. Wait for the current answer to finish and retry.") from None
+    try:
+        yield
+    finally:
+        _generation_lock.release()
+
 logger = logging.getLogger("nexusrag.llm")
 generation_stats = ContextVar('generation_stats', default={})
 ABSTENTION = "I couldn't find enough information in your accessible documents to answer this."
@@ -29,7 +45,10 @@ def validated_quotes(payload: dict, evidence: list[dict]) -> str:
     for item in quotes[:6]:
         if not isinstance(item, dict):
             return ABSTENTION
-        source = sources.get(item.get('source_id'))
+        source_id = item.get('source_id')
+        if not isinstance(source_id, str):
+            return ABSTENTION
+        source = sources.get(source_id)
         quote = item.get('quote', '')
         if not isinstance(quote, str) or not source or len(quote.strip()) < 12:
             return ABSTENTION
@@ -79,7 +98,7 @@ async def generate_grounded_answer(query: str, evidence: list[dict], incident: b
     log_context = f"\n\nUntrusted user log as a JSON string: {safe_logs}" if safe_logs else ""
     prompt = f"Question: {query}{log_context}\n\n{task}\n\nAuthorized source passages as JSON data:\n" + "\n".join(lines)
     try:
-        async with _generation_lock, httpx.AsyncClient(timeout=120, trust_env=False) as client:
+        async with _generation_slot(), httpx.AsyncClient(timeout=120, trust_env=False) as client:
             response = await client.post(
                 f"{settings.ollama_base_url}/api/chat",
                 json={
@@ -93,17 +112,22 @@ async def generate_grounded_answer(query: str, evidence: list[dict], incident: b
                 },
             )
             response.raise_for_status()
-            answer = response.json().get("message", {}).get("content", "").strip()
-            if not answer:
-                raise RuntimeError("The local model returned an empty response.")
-            payload = json.loads(answer)
+            result = response.json()
+            message = result.get("message") if isinstance(result, dict) else None
+            content = message.get("content") if isinstance(message, dict) else None
+            if not isinstance(content, str) or not content.strip():
+                raise RuntimeError("The local model returned an invalid or empty response.")
+            payload = json.loads(content)
             if not isinstance(payload, dict):
                 return ABSTENTION
-            result = response.json()
-            duration = result.get('eval_duration', 0)
-            generation_stats.set({"eval_tokens": result.get('eval_count'), "eval_duration_ns": duration,
+            duration = result.get('eval_duration')
+            count = result.get('eval_count')
+            rate = round(count / (duration / 1e9), 3) if (
+                type(duration) in (int, float) and duration > 0 and type(count) in (int, float) and count >= 0
+            ) else None
+            generation_stats.set({"eval_tokens": count, "eval_duration_ns": duration,
                                   "total_duration_ns": result.get('total_duration'), "prompt_eval_count": result.get('prompt_eval_count'),
-                                  "tokens_per_second": round(result.get('eval_count', 0) / (duration / 1e9), 3) if duration else None})
+                                  "tokens_per_second": rate})
             logger.info("Local generation eval_tokens=%s eval_duration_ns=%s", result.get('eval_count'), result.get('eval_duration'))
             return validated_quotes(payload, evidence)
     except httpx.HTTPStatusError as exc:
