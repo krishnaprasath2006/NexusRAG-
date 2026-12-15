@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import secrets
 import time
 from collections import defaultdict, deque
@@ -32,10 +34,18 @@ def verify_password(password: str, encoded: str) -> bool:
         return False
 
 
+def password_binding(user: User) -> str:
+    # A keyed fingerprint, never the password hash itself, invalidates sessions
+    # after a password change without keeping a list of all issued JWTs.
+    return hmac.new(settings.nexus_secret_key.encode("utf-8"),
+                    f"session-password-v1:{user.id}:{user.password_hash}".encode("utf-8"),
+                    hashlib.sha256).hexdigest()
+
+
 def issue_token(user: User) -> str:
     now = datetime.now(timezone.utc)
     return jwt.encode(
-        {"sub": user.id, "iat": now, "exp": now + timedelta(minutes=30), "jti": secrets.token_hex(12)},
+        {"sub": user.id, "iat": now, "exp": now + timedelta(minutes=30), "jti": secrets.token_hex(12), "pwd": password_binding(user)},
         settings.nexus_secret_key,
         algorithm=ALGORITHM,
     )
@@ -82,6 +92,9 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = db.get(User, payload.get("sub"))
     if user is None or not user.is_active or not payload.get("jti") or db.get(RevokedSession, payload["jti"]):
         raise HTTPException(status_code=401, detail={"code": "login_required", "message": "Sign in to continue."})
+    binding = payload.get("pwd")
+    if not isinstance(binding, str) or not binding.isascii() or not secrets.compare_digest(binding, password_binding(user)):
+        raise HTTPException(status_code=401, detail={"code": "session_expired", "message": "Sign in again."})
     return user
 
 

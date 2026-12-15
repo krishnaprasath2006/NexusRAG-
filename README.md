@@ -24,6 +24,8 @@ Open <http://127.0.0.1:5173>. First run: create your owner with a name, email an
 
 For a normal local deployment, stop development services, build once, and run FastAPI with the compiled React assets on the same loopback origin. See [Local release and validation gates](docs/LOCAL_RELEASE.md). This removes the need for a running Vite development server.
 
+Forgot your password? Optional email OTP recovery is available after the one-time [email setup](docs/PASSWORD_RECOVERY.md). It does not send documents or AI prompts to a mail provider.
+
 ## Development commands
 
 ```powershell

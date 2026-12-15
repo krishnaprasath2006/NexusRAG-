@@ -6,6 +6,8 @@ import {
 } from 'lucide-react'
 import { api, type ChatMessage, type Citation, type DocumentRow, type Job, type KnowledgeBase, type User } from './api'
 
+import { PasswordRecovery } from './PasswordRecovery'
+
 type View = 'overview' | 'documents' | 'chat' | 'incidents' | 'evaluation' | 'access' | 'settings'
 type ChatSessionRow = { id: string; kb_id: string; title: string; updated_at: string }
 type ModelState = { connected: boolean; model: string; model_available: boolean; profile: string; message?: string; hardware?: { platform: string; logical_cpu_threads: number | null; ram_total_gb: number | null; gpus: Array<{ name: string; memory_total_mb: number | null }>; gpu_detection: string; note: string } }
@@ -373,9 +375,11 @@ function App() {
 
 function AuthScreen({ mode, error, busy, onSubmit }: { mode: 'login' | 'bootstrap'; error: string; busy: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
   const [showPassword, setShowPassword] = useState(false)
+  const [recovering, setRecovering] = useState(false)
+  const showRecovery = mode === 'login' && recovering
   return <div className="auth-screen"><div className="auth-story"><div className="brand-lockup"><span className="brand-glyph">N</span><div><strong>NexusRAG</strong><small>Edge archive</small></div></div><div className="auth-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="signal-core"><span /><span /><span /><span /></div><div className="art-tag art-tag-a">source / 04</div><div className="art-tag art-tag-b">local only</div></div><div className="auth-story-copy"><h1>Knowledge with a clear source.</h1><p>A private archive for the pages, policies, and runbooks your team already trusts.</p></div><div className="auth-footer">Your documents and questions stay on this machine.</div></div>
-    <section className="auth-panel"><div className="auth-form-wrap"><span className="auth-mark"><KeyRound size={18} /></span><h2>{mode === 'bootstrap' ? 'Create your workspace' : 'Welcome back'}</h2><p>{mode === 'bootstrap' ? 'One-time setup. Use the short code printed by your local terminal.' : 'Sign in to your private knowledge workspace.'}</p>
-      <form className="form-stack" onSubmit={onSubmit}>
+    <section className="auth-panel"><div className="auth-form-wrap"><span className="auth-mark"><KeyRound size={18} /></span><h2>{showRecovery ? 'Reset your password' : mode === 'bootstrap' ? 'Create your workspace' : 'Welcome back'}</h2><p>{showRecovery ? 'Verify your registered email with a one-time code.' : mode === 'bootstrap' ? 'One-time setup. Use the short code printed by your local terminal.' : 'Sign in to your private knowledge workspace.'}</p>
+      {showRecovery ? <PasswordRecovery onBack={() => setRecovering(false)} /> : <form className="form-stack" onSubmit={onSubmit}>
         {mode === 'bootstrap' && <>
           <Field label="One-time setup code"><input name="bootstrap_token" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} required minLength={12} maxLength={200} placeholder="XXXXXX-XXXXXX" aria-describedby="setup-help" /></Field>
           <div className="setup-help" id="setup-help">
@@ -391,8 +395,9 @@ function AuthScreen({ mode, error, busy, onSubmit }: { mode: 'login' | 'bootstra
         {mode === 'bootstrap' && <p className="password-guidance">Use 8+ characters. A longer, unique password is safer; it stays hashed on this computer.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Please wait…' : mode === 'bootstrap' ? 'Create owner account' : 'Sign in'}</button>
-      </form>
-      <div className="auth-assurance"><ShieldCheck size={16} /> Login uses a local session. No cloud account is involved.</div>
+        {mode === 'login' && <button type="button" className="recovery-link" disabled={busy} onClick={() => setRecovering(true)}>Forgot password?</button>}
+      </form>}
+      <div className="auth-assurance"><ShieldCheck size={16} /> Login uses a local session. Optional email recovery requires internet.</div>
     </div></section>
   </div>
 }

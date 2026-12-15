@@ -32,6 +32,16 @@ class RevokedSession(Base):
     expires_at: Mapped[int] = mapped_column(Integer, index=True)
 
 
+class PasswordResetCode(Base):
+    __tablename__ = "password_reset_codes"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    nonce: Mapped[str] = mapped_column(String(32))
+    digest: Mapped[str] = mapped_column(String(64))
+    sent_at: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[int] = mapped_column(Integer)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class KnowledgeBase(Base):
     __tablename__ = "knowledge_bases"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)

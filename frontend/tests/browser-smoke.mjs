@@ -27,6 +27,21 @@ try {
     if (path === '/auth/me') return send(route, loggedIn
       ? { user: { id: 'u1', email: 'synthetic@example.test', display_name: 'UI Test', role: 'admin' } }
       : { detail: { message: 'Sign in' } }, loggedIn ? 200 : 401)
+    if (path === '/auth/logout' && method === 'POST') {
+      loggedIn = false
+      return send(route, { signed_out: true })
+    }
+    if (path === '/auth/password-reset/request' && method === 'POST') {
+      assert.equal(request.postDataJSON().email, 'synthetic@example.test')
+      return send(route, { message: 'If registered, a code will arrive shortly.', expires_in: 600, resend_after: 60 }, 202)
+    }
+    if (path === '/auth/password-reset/confirm' && method === 'POST') {
+      const data = request.postDataJSON()
+      if (data.code !== '123456') return send(route, { detail: { message: 'Incorrect or expired code.' } }, 400)
+      assert.equal(data.email, 'synthetic@example.test')
+      assert.equal(data.password, 'SyntheticNewPassword12')
+      return send(route, { reset: true, message: 'Password updated. Sign in with your new password.' })
+    }
     if (path === '/auth/bootstrap' && method === 'POST') {
       loggedIn = true
       return send(route, { user: { id: 'u1', email: 'synthetic@example.test', display_name: 'UI Test', role: 'admin' } }, 201)
@@ -109,6 +124,22 @@ try {
     }
     console.log('PASS: responsive navigation and sign-out visibility at ' + viewport.width + 'px')
   }
+  await page.locator('button[title="Sign out"]').click()
+  await page.getByText('Welcome back').waitFor()
+  await page.getByRole('button', { name: 'Forgot password?' }).click()
+  await page.getByLabel('Registered email').fill('synthetic@example.test')
+  await page.getByRole('button', { name: 'Send OTP' }).click()
+  await page.getByLabel('6-digit OTP').fill('000000')
+  await page.getByLabel('New password (12+ characters)', { exact: true }).fill('SyntheticNewPassword12')
+  await page.getByLabel('Confirm new password').fill('SyntheticNewPassword12')
+  await page.getByRole('button', { name: 'Reset password', exact: true }).click()
+  await page.getByRole('alert').filter({ hasText: 'Incorrect or expired code.' }).waitFor()
+  await page.getByLabel('6-digit OTP').fill('123456')
+  await page.getByRole('button', { name: 'Reset password', exact: true }).click()
+  await page.getByText('Password updated. Sign in with your new password.').waitFor()
+  await page.getByRole('button', { name: 'Back to sign in' }).click()
+  await page.getByText('Welcome back').waitFor()
+  console.log('PASS: synthetic password recovery request, incorrect OTP, correct OTP and return to sign-in')
   assert.deepEqual(errors, [], 'The React app emitted page errors')
   console.log('PASS: Chromium first-run, stale KB response, Documents, chat, incidents, settings, no JS exceptions')
 } finally {

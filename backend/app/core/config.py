@@ -2,12 +2,14 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
-from pydantic import field_validator
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(".env", ".env.recovery"), env_file_encoding="utf-8", extra="ignore")
 
     app_env: str = "development"
     serve_frontend: bool = False
@@ -20,6 +22,13 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
     nexus_secret_key: str = ""
     nexusrag_bootstrap_token: str = ""
+    # Optional email recovery; no network dependency during ordinary local use.
+    smtp_host: str = ""
+    smtp_port: int = Field(default=465, ge=1, le=65535)
+    smtp_security: Literal["ssl", "starttls"] = "ssl"
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
     max_upload_mb: int = 25
     max_files_per_kb: int = 100
     max_indexing_jobs: int = 1
