@@ -96,3 +96,7 @@ The configured Lite model is `qwen2.5:1.5b-instruct-q4_K_M` (Qwen2.5 1.5B Instru
 GitHub Actions runs backend pytest, frontend TypeScript/production build, and a Chromium UI smoke test with mocked local API replies. The UI smoke intentionally delays a stale knowledge-base list response to prevent regression of the create-workspace race. It also confirms navigation and the Documents uploader render. Mocked UI testing does **not** replace the isolated real Ollama + PDF/FAISS/FTS5 acceptance test documented in `scripts/acceptance.py`.
 
 For existing Windows users, `scripts/dev.ps1` makes an online, integrity-checked SQLite snapshot in `data/backups/` before applying database migrations. See `docs/WINDOWS_SETUP.md`. Source and tests can pass CI without proving production security, 8 GB RAM performance, GPU speed, or user-device integration.
+
+### Owner credential replacement and guest demo
+
+Change the existing owner's email and password without deleting the account using `scripts/change-owner-credentials.py` in your private terminal. The normal sign-in screen also includes an isolated, read-only Guest demo. See [Owner and guest access](docs/OWNER_AND_GUEST.md).

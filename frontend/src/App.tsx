@@ -409,6 +409,8 @@ function AuthScreen({ mode, error, busy, onSubmit }: { mode: 'login' | 'bootstra
         <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Please wait…' : mode === 'bootstrap' ? 'Create owner account' : 'Sign in'}</button>
         {mode === 'login' && <>
           <button type="button" className="recovery-link" disabled={busy} onClick={() => setRecovering(true)}>Forgot password?</button>
+          <a className="button button-secondary button-wide guest-entry" href="/?guest=1">Continue as Guest</a>
+          <p className="guest-entry-note">Explore sample documents and AI chat in a separate, restricted demo.</p>
           <div className="setup-help"><span>On your own Windows PC, open the workspace directly with:</span><code>.\scripts\start-workspace.ps1</code></div>
         </>}
       </form>}
