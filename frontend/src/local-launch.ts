@@ -1,0 +1,14 @@
+import { api, type User } from './api'
+
+// Remove the one-time grant from the address bar before any asynchronous work.
+// A module-level promise prevents React StrictMode from exchanging it twice.
+const hash = new URLSearchParams(window.location.hash.slice(1))
+const grant = hash.get('workspace')
+if (grant) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+let exchange: Promise<{ user: User }> | undefined
+
+export function consumeLocalLaunch(): Promise<{ user: User }> | undefined {
+  if (!grant) return undefined
+  exchange ??= api<{ user: User }>('/auth/local-launch', { method: 'POST', body: { grant } })
+  return exchange
+}

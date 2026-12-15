@@ -26,6 +26,10 @@ For a normal local deployment, stop development services, build once, and run Fa
 
 Forgot your password? Optional email OTP recovery is available after the one-time [email setup](docs/PASSWORD_RECOVERY.md). It does not send documents or AI prompts to a mail provider.
 
+## Open your existing workspace without typing a password
+
+For a private single-user Windows installation, after building and migrating the database, run `./scripts/start-workspace.ps1`. It explicitly trusts the local OS operator, opens the default browser with a 90-second one-use launch grant for the sole active owner, and preserves normal authenticated API sessions. No email, password or internet is required for launch. Do not use this mode on a shared/untrusted Windows account. Stop with Ctrl+C; use the same launcher again after logout or session expiry. Normal `start-release.ps1` retains the login flow. See [Local workspace mode](docs/LOCAL_WORKSPACE.md).
+
 ## Development commands
 
 ```powershell

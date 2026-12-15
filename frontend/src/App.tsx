@@ -7,6 +7,7 @@ import {
 import { api, type ChatMessage, type Citation, type DocumentRow, type Job, type KnowledgeBase, type User } from './api'
 
 import { PasswordRecovery } from './PasswordRecovery'
+import { consumeLocalLaunch } from './local-launch'
 
 type View = 'overview' | 'documents' | 'chat' | 'incidents' | 'evaluation' | 'access' | 'settings'
 type ChatSessionRow = { id: string; kb_id: string; title: string; updated_at: string }
@@ -111,6 +112,17 @@ function App() {
     let active = true
     const boot = async () => {
       try {
+        const launch = consumeLocalLaunch()
+        if (launch) {
+          try {
+            const result = await launch
+            if (active) { setUser(result.user); setAuth('ready'); setError('') }
+            return
+          } catch (cause) {
+            if (active) { setError(messageOf(cause)); setAuth('login') }
+            return
+          }
+        }
         await fetch('/api/v1/auth/csrf', { credentials: 'include', cache: 'no-store' })
         const status = await api<{ needs_bootstrap: boolean }>('/auth/status')
         if (status.needs_bootstrap) {
@@ -395,7 +407,10 @@ function AuthScreen({ mode, error, busy, onSubmit }: { mode: 'login' | 'bootstra
         {mode === 'bootstrap' && <p className="password-guidance">Use 8+ characters. A longer, unique password is safer; it stays hashed on this computer.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Please wait…' : mode === 'bootstrap' ? 'Create owner account' : 'Sign in'}</button>
-        {mode === 'login' && <button type="button" className="recovery-link" disabled={busy} onClick={() => setRecovering(true)}>Forgot password?</button>}
+        {mode === 'login' && <>
+          <button type="button" className="recovery-link" disabled={busy} onClick={() => setRecovering(true)}>Forgot password?</button>
+          <div className="setup-help"><span>On your own Windows PC, open the workspace directly with:</span><code>.\scripts\start-workspace.ps1</code></div>
+        </>}
       </form>}
       <div className="auth-assurance"><ShieldCheck size={16} /> Login uses a local session. Optional email recovery requires internet.</div>
     </div></section>
