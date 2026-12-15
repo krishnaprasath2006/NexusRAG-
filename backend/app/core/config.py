@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     serve_frontend: bool = False
+    local_workspace_launch: bool = False
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
     database_url: str = "sqlite:///./data/nexusrag.db"

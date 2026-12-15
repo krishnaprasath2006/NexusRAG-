@@ -7,6 +7,7 @@ import { chromium } from 'playwright'
 let bases = []
 let firstListRequest = true
 let loggedIn = false
+let launchExchanges = 0
 let selectedId = ''
 const errors = []
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -27,6 +28,12 @@ try {
     if (path === '/auth/me') return send(route, loggedIn
       ? { user: { id: 'u1', email: 'synthetic@example.test', display_name: 'UI Test', role: 'admin' } }
       : { detail: { message: 'Sign in' } }, loggedIn ? 200 : 401)
+    if (path === '/auth/local-launch' && method === 'POST') {
+      launchExchanges++
+      assert.equal(request.postDataJSON().grant, 'synthetic-one-time-workspace-grant')
+      loggedIn = true
+      return send(route, { user: { id: 'u1', email: 'synthetic@example.test', display_name: 'UI Test', role: 'admin' } })
+    }
     if (path === '/auth/logout' && method === 'POST') {
       loggedIn = false
       return send(route, { signed_out: true })
@@ -140,6 +147,12 @@ try {
   await page.getByRole('button', { name: 'Back to sign in' }).click()
   await page.getByText('Welcome back').waitFor()
   console.log('PASS: synthetic password recovery request, incorrect OTP, correct OTP and return to sign-in')
+  await page.goto('http://127.0.0.1:5173/?workspace-test=1#workspace=synthetic-one-time-workspace-grant')
+  await page.locator('button[title="Sign out"]').waitFor({ state: 'visible' })
+  assert.equal(launchExchanges, 1, 'React StrictMode must exchange the grant once')
+  assert.equal(new URL(page.url()).hash, '', 'One-time grant must leave the address bar')
+  assert.equal(await page.getByText('Welcome back').count(), 0)
+  console.log('PASS: local workspace opens directly with a single grant exchange')
   assert.deepEqual(errors, [], 'The React app emitted page errors')
   console.log('PASS: Chromium first-run, stale KB response, Documents, chat, incidents, settings, no JS exceptions')
 } finally {
