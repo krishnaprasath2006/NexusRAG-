@@ -48,7 +48,7 @@ def csrf_token() -> str:
 def verify_csrf(request: Request) -> None:
     cookie = request.cookies.get(CSRF_COOKIE)
     header = request.headers.get("x-csrf-token")
-    if not cookie or not header or not secrets.compare_digest(cookie, header):
+    if not cookie or not header or not cookie.isascii() or not header.isascii() or not secrets.compare_digest(cookie, header):
         raise HTTPException(status_code=403, detail={"code": "csrf_failed", "message": "Refresh the page and try again."})
 
 

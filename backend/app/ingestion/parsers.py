@@ -16,10 +16,10 @@ class SourceUnit:
 def parse_document(path: Path, extension: str) -> list[SourceUnit]:
     extension = extension.lower()
     if extension == ".pdf":
-        import fitz
+        import pymupdf
 
         units = []
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             for index, page in enumerate(pdf, start=1):
                 text = page.get_text("text").strip()
                 if text:
