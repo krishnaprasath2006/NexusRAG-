@@ -8,6 +8,8 @@ let bases = []
 let firstListRequest = true
 let loggedIn = false
 let launchExchanges = 0
+let guestStarts = 0
+const demoDoc = { source_id: 'S1', filename: 'Demo deployment runbook', section: 'HTTP 503', text: 'Check fictional readiness probes first.' }
 let selectedId = ''
 const errors = []
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -28,6 +30,15 @@ try {
     if (path === '/auth/me') return send(route, loggedIn
       ? { user: { id: 'u1', email: 'synthetic@example.test', display_name: 'UI Test', role: 'admin' } }
       : { detail: { message: 'Sign in' } }, loggedIn ? 200 : 401)
+    if (path === '/guest/start' && method === 'POST') {
+      guestStarts++; loggedIn = false
+      return send(route, { expires_in: 1800, remaining: 10, documents: [demoDoc] })
+    }
+    if (path === '/guest/ask' && method === 'POST') {
+      assert.equal(request.postDataJSON().query, 'HTTP 503')
+      return send(route, { answer: 'Check fictional readiness probes first. [S1]', citations: [demoDoc], remaining: 9 })
+    }
+    if (path === '/guest/logout' && method === 'POST') return send(route, { signed_out: true })
     if (path === '/auth/local-launch' && method === 'POST') {
       launchExchanges++
       assert.equal(request.postDataJSON().grant, 'synthetic-one-time-workspace-grant')
@@ -147,6 +158,22 @@ try {
   await page.getByRole('button', { name: 'Back to sign in' }).click()
   await page.getByText('Welcome back').waitFor()
   console.log('PASS: synthetic password recovery request, incorrect OTP, correct OTP and return to sign-in')
+  await page.getByRole('link', { name: 'Continue as Guest' }).click()
+  await page.getByRole('heading', { name: 'Explore the demo workspace' }).waitFor()
+  await page.getByLabel('Your demo question').fill('HTTP 503')
+  await page.getByRole('button', { name: 'Ask demo AI' }).click()
+  await page.getByText('Check fictional readiness probes first. [S1]', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '[S1] Demo deployment runbook' }).click()
+  await page.getByText('Check fictional readiness probes first.', { exact: true }).waitFor()
+  assert.equal(guestStarts, 1, 'StrictMode must start one guest session')
+  assert.equal(await page.getByText('9 questions remaining', { exact: false }).count(), 1)
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 320, height: 700 }]) {
+    await page.setViewportSize(viewport)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true)
+  }
+  await page.getByRole('button', { name: 'Back to sign in' }).click()
+  await page.waitForURL('http://127.0.0.1:5173/')
+  console.log('PASS: synthetic isolated guest demo, query, citation preview, quota and responsive layout')
   await page.goto('http://127.0.0.1:5173/?workspace-test=1#workspace=synthetic-one-time-workspace-grant')
   await page.locator('button[title="Sign out"]').waitFor({ state: 'visible' })
   assert.equal(launchExchanges, 1, 'React StrictMode must exchange the grant once')

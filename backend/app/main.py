@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.routes import router
 from app.api.recovery import router as recovery_router
 from app.api.local_launch import router as launch_router
+from app.api.guest import router as guest_router
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.db.migration_state import schema_status
@@ -121,6 +122,7 @@ async def internal_error_handler(request: Request, _exc: Exception):
 app.include_router(router)
 app.include_router(recovery_router)
 app.include_router(launch_router)
+app.include_router(guest_router)
 
 
 def mount_frontend(application: FastAPI, directory: Path):
