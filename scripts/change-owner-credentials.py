@@ -44,7 +44,7 @@ def main():
     email = input("New owner email: ").strip()
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
-        password = getpass.getpass("New password (12+ characters): ")
+        password = getpass.getpass("New password (6+ characters): ")
         confirm = getpass.getpass("Confirm new password: ")
     if password != confirm:
         raise ValueError("Passwords do not match. No changes made.")

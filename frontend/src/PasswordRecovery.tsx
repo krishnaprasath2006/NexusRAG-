@@ -55,8 +55,8 @@ export function PasswordRecovery({ onBack }: { onBack: () => void }) {
       <p className="recovery-hint">Check the inbox and spam folder for <strong>{email}</strong>. Codes expire after 10 minutes.</p>
       <form className="form-stack" onSubmit={reset}>
         <label className="field"><span>6-digit OTP</span><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e => setCode(e.target.value.replace(/[^0-9]/g, ''))} /></label>
-        <label className="field"><span>New password (12+ characters)</span><input type="password" autoComplete="new-password" minLength={12} maxLength={200} required value={password} onChange={e => setPassword(e.target.value)} /></label>
-        <label className="field"><span>Confirm new password</span><input type="password" autoComplete="new-password" minLength={12} maxLength={200} required value={confirmation} onChange={e => setConfirmation(e.target.value)} /></label>
+        <label className="field"><span>New password (6+ characters)</span><input type="password" autoComplete="new-password" minLength={6} maxLength={200} required value={password} onChange={e => setPassword(e.target.value)} /></label>
+        <label className="field"><span>Confirm new password</span><input type="password" autoComplete="new-password" minLength={6} maxLength={200} required value={confirmation} onChange={e => setConfirmation(e.target.value)} /></label>
         <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Resetting…' : 'Reset password'}</button>
       </form>
       <form onSubmit={requestCode}><button className="recovery-link" disabled={busy}>Resend OTP</button></form>

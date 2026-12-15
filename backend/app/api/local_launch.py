@@ -79,6 +79,6 @@ def exchange_launch(payload: LaunchRequest, request: Request, db: Session = Depe
         raise invalid_grant()
     db.add(AuditEvent(actor_id=user.id, action="auth.local_workspace_launch", target_type="user", target_id=user.id, success=True))
     db.commit()
-    response = JSONResponse({"user": user_public(user)})
+    response = JSONResponse({"user": user_public(user), "open_account_setup": settings.owner_setup_on_launch})
     set_auth_cookies(response, user)
     return response

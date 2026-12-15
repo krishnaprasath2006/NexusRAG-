@@ -54,7 +54,7 @@ class RecoveryRequest(BaseModel):
 
 class RecoveryConfirm(RecoveryRequest):
     code: str = Field(pattern=r"^[0-9]{6}$", min_length=6, max_length=6)
-    password: str = Field(min_length=12, max_length=200)
+    password: str = Field(min_length=6, max_length=200)
 
 
 def recovery_configured() -> bool:
