@@ -8,7 +8,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Real RAG acceptance failed.' }
     if ($SkipBrowser) { Write-Warning 'Browser acceptance skipped; release is not fully locally validated.' }
     else {
-        & $pythonExe scripts/browser-acceptance.py
+        & $pythonExe scripts/browser-acceptance.py --compiled
         if ($LASTEXITCODE -ne 0) { throw 'Real browser acceptance failed.' }
     }
     Write-Host 'Requested checks passed. Review the report.json files and remaining production gates in docs/LOCAL_RELEASE.md.'

@@ -26,7 +26,7 @@ From the project root in normal Windows PowerShell:
 .\scripts\benchmark.ps1 -GenerationLimit 3
 ```
 
-The release check runs existing pytest/build, isolated real RAG acceptance, and real-browser acceptance (requires agent-browser). Reports remain under data/acceptance. The benchmark is isolated, CPU-only, and can be expensive; it currently enables the optional reranker and requires its model cache. For full coverage use GenerationLimit 31, only when resources permit. Inspect measured metrics and per-query outcomes; a completed benchmark does not establish quality or latency targets were met. Avoid simultaneously using the normal app and benchmark to get interpretable memory measurements.
+The release check runs existing pytest/build, isolated real RAG acceptance, and real-browser acceptance using the compiled production assets served by FastAPI (requires agent-browser). Reports remain under data/acceptance. The benchmark is isolated, CPU-only, and can be expensive. The default Lite run leaves the reranker disabled and includes a labeled missing-answer query when sampling at least two questions. Use -EnableReranker only if its optional model is cached and resources permit. The report includes p95 end-to-end answer latency, sampled backend/Ollama RSS and minimum available system RAM. For full coverage use GenerationLimit 31, only when resources permit. Inspect measured metrics and per-query outcomes; a completed benchmark does not establish quality or latency targets were met. Avoid simultaneously using the normal app and benchmark to get interpretable memory measurements.
 
 ## Release acceptance checklist
 

@@ -36,7 +36,8 @@ class Acceptance:
                         UPLOAD_DIR=str(self.directory / 'uploads'), FAISS_INDEX_DIR=str(self.directory / 'faiss'),
                         MODEL_CACHE_DIR=str(ROOT / 'data' / 'model-cache'), NEXUS_SECRET_KEY=secrets.token_urlsafe(40),
                         NEXUSRAG_BOOTSTRAP_TOKEN=self.token, BACKEND_PORT=str(port),
-                        HF_HUB_DISABLE_TELEMETRY='1', DO_NOT_TRACK='1', TOKENIZERS_PARALLELISM='false')
+                        HF_HUB_DISABLE_TELEMETRY='1', DO_NOT_TRACK='1', TOKENIZERS_PARALLELISM='false',
+                        SERVE_FRONTEND='false')
         self.client = httpx.Client(base_url=self.url, timeout=180, trust_env=False)
         self.process = None
         self.log = None

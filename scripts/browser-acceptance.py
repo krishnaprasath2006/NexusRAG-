@@ -3,6 +3,7 @@
 Requires agent-browser CLI and its local Chromium installation. Secrets are sent
 through stdin, not process arguments or screenshots. Only synthetic data is used.
 """
+import argparse
 import json
 import os
 import shutil
@@ -14,8 +15,13 @@ from acceptance import Acceptance, ROOT
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Real isolated browser acceptance")
+    parser.add_argument("--compiled", action="store_true", help="Serve the built UI from FastAPI instead of Vite")
+    args = parser.parse_args()
     test = Acceptance(8013)
-    test.env.update(MODELS_OFFLINE='true', HF_HUB_OFFLINE='1', BACKEND_PORT='8013', FRONTEND_PORT='5174')
+    test.env.update(MODELS_OFFLINE='true', HF_HUB_OFFLINE='1', BACKEND_PORT='8013', FRONTEND_PORT='5174',
+                    SERVE_FRONTEND='true' if args.compiled else 'false')
+    test.report["ui_mode"] = "compiled" if args.compiled else "vite"
     cli = shutil.which('agent-browser.cmd') or shutil.which('agent-browser')
     if not cli: raise RuntimeError('Install agent-browser and its browser before running UI acceptance.')
     session='nexusrag-ui-acceptance'
@@ -36,20 +42,25 @@ def main():
     frontlog=None
     try:
         test.start()
-        with socket.socket() as probe:
-            if probe.connect_ex(('127.0.0.1',5174))==0: raise RuntimeError('Test frontend port 5174 is occupied.')
-        frontlog=(test.directory/'frontend.log').open('w',encoding='utf-8')
-        frontend=subprocess.Popen([shutil.which('node'), 'node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5174','--strictPort','--bypass-lock'],
-                                  cwd=ROOT/'frontend',env=test.env,stdout=frontlog,stderr=frontlog,
-                                  creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-        deadline=time.monotonic()+30
-        while time.monotonic()<deadline:
-            if frontend.poll() is not None: raise RuntimeError('Test frontend exited; inspect its frontend.log.')
+        if args.compiled:
+            root = test.client.get("/")
+            test.check("Compiled UI with same-origin CSP", root.status_code == 200 and
+                       "NexusRAG" in root.text and "script-src 'self'" in root.headers.get("content-security-policy", ""))
+        else:
             with socket.socket() as probe:
-                if probe.connect_ex(('127.0.0.1',5174))==0: break
-            time.sleep(.2)
-        else: raise RuntimeError('Test frontend did not become ready; inspect its frontend.log.')
-        browser('open','http://127.0.0.1:5174')
+                if probe.connect_ex(('127.0.0.1',5174))==0: raise RuntimeError('Test frontend port 5174 is occupied.')
+            frontlog=(test.directory/'frontend.log').open('w',encoding='utf-8')
+            frontend=subprocess.Popen([shutil.which('node'), 'node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5174','--strictPort','--bypass-lock'],
+                                      cwd=ROOT/'frontend',env=test.env,stdout=frontlog,stderr=frontlog,
+                                      creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            deadline=time.monotonic()+30
+            while time.monotonic()<deadline:
+                if frontend.poll() is not None: raise RuntimeError('Test frontend exited; inspect its frontend.log.')
+                with socket.socket() as probe:
+                    if probe.connect_ex(('127.0.0.1',5174))==0: break
+                time.sleep(.2)
+            else: raise RuntimeError('Test frontend did not become ready; inspect its frontend.log.')
+        browser('open',test.url if args.compiled else 'http://127.0.0.1:5174')
         browser('wait','--text','Create your workspace')
         fill_secret_fields({'bootstrap_token':test.token,'display_name':'UI Acceptance Owner','email':'ui-owner@example.test','password':test.password})
         browser('find','role','button','click','--name','Create owner account')

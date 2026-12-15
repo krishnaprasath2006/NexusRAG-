@@ -6,6 +6,9 @@ if (-not (Test-Path -LiteralPath $pythonExe)) { throw 'Run scripts/bootstrap.ps1
 if ((Get-OwnedProcess 'backend') -or (Get-OwnedProcess 'frontend') -or (Test-Port $backendPort) -or (Test-Port $frontendPort)) {
     throw 'Another app or service is running on a configured port. Stop only your existing NexusRAG services with scripts/stop.ps1; do not kill unrelated processes.'
 }
+if ((Get-LocalSetting 'APP_ENV' 'development') -eq 'production') {
+    throw 'The local HTTP launcher cannot use HTTPS-only production cookies. Follow docs/LOCAL_RELEASE.md.'
+}
 $oldServe = $env:SERVE_FRONTEND
 $oldOffline = $env:MODELS_OFFLINE
 $oldHub = $env:HF_HUB_OFFLINE
@@ -19,7 +22,7 @@ try {
     $env:HF_HUB_OFFLINE = '1'
     Write-Host "Starting compiled local release at $apiUrl. Press Ctrl+C to stop gracefully."
     Write-Host 'A current database schema and cached model weights are required. No migration is performed here.'
-    & $pythonExe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port $backendPort --workers 1
+    & $pythonExe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port $backendPort --workers 1 --no-proxy-headers
     if ($LASTEXITCODE -ne 0) { throw 'Release server exited with an error. Check its output.' }
 } finally {
     $env:SERVE_FRONTEND = $oldServe
