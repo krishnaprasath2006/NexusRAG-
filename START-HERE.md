@@ -26,3 +26,10 @@ Explain the design in one sentence. "I combine meaning-based search with keyword
 - For a busy port, close the previous NexusRAG window or use its matching stop file. Fresh installs can select another port. An existing installation keeps its configured port. Never terminate unrelated services.
 - If the window reports an error, it waits for a keypress. Check that all files were extracted, Python 3.11 with the py launcher is installed and Ollama is open. If AI is down, use Search only after the documents have been indexed.
 - Use the desktop app on localhost. Keep it off public networks. See [validation and limits](docs/RELEASE_VALIDATION.md) and the [interview guide](docs/INTERVIEW_GUIDE.md).
+
+
+## Interview-day fallback
+
+If model generation is unavailable, do not claim a successful chat demo. Check Ollama with `ollama list` and `ollama ps`, confirm the configured Qwen tag is installed, and leave Ollama running. You can still demonstrate **Search only** after the sample document is indexed. Explain clearly that keyword/vector retrieval is available independently of local LLM generation.
+
+Use only repository synthetic demo documents in an interview. Do not upload confidential employer or customer files.
