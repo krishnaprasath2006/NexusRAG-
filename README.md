@@ -106,3 +106,18 @@ For existing Windows users, `scripts/dev.ps1` makes an online, integrity-checked
 ### Owner credential replacement and guest demo
 
 Change the existing owner's email and password without deleting the account using `scripts/change-owner-credentials.py` in your private terminal. The normal sign-in screen also includes an isolated, read-only Guest demo. See [Owner and guest access](docs/OWNER_AND_GUEST.md).
+
+
+## Interview-day quick reference
+
+For a concise, reproducible walkthrough, follow [START-HERE.md](START-HERE.md) and keep [the interview guide](docs/INTERVIEW_GUIDE.md) open. Use only the synthetic files in `demo_data/`; do not put company, customer, or personal documents into an interview machine.
+
+Before presenting, verify:
+- The app opens on localhost and the owner can sign in.
+- The local Ollama model is present and reports ready.
+- The synthetic runbook reaches **Indexed**.
+- A supported 503 question returns a source the interviewer can open.
+- The deliberately unsupported MOON-999 question abstains.
+- Search-only still works with generation unavailable, if you choose to demonstrate that distinction.
+
+Numbers in the release report come from a small synthetic fixture, not a production corpus. Explain that limitation rather than presenting them as general accuracy.
