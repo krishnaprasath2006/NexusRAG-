@@ -7,6 +7,7 @@ import { chromium } from 'playwright'
 let bases = []
 let firstListRequest = true
 let loggedIn = false
+let initialized = false
 let launchExchanges = 0
 let guestStarts = 0
 const demoDoc = { source_id: 'S1', filename: 'Demo deployment runbook', section: 'HTTP 503', text: 'Check fictional readiness probes first.' }
@@ -16,7 +17,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const send = (route, payload, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) })
 
-const browser = await chromium.launch({ headless: true })
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH })
 try {
   const page = await browser.newPage()
   page.on('pageerror', (error) => errors.push(error.message))
@@ -26,7 +27,7 @@ try {
     const path = url.pathname.replace('/api/v1', '')
     const method = request.method()
     if (path === '/auth/csrf') return send(route, { csrf_token: 'synthetic-test-csrf' })
-    if (path === '/auth/status') return send(route, { needs_bootstrap: !loggedIn })
+    if (path === '/auth/status') return send(route, { needs_bootstrap: !initialized })
     if (path === '/auth/me') return send(route, loggedIn
       ? { user: { id: 'u1', email: 'synthetic@example.test', display_name: 'UI Test', role: 'admin' } }
       : { detail: { message: 'Sign in' } }, loggedIn ? 200 : 401)
@@ -68,6 +69,7 @@ try {
       return send(route, { reset: true, message: 'Password updated. Sign in with your new password.' })
     }
     if (path === '/auth/bootstrap' && method === 'POST') {
+      initialized = true
       loggedIn = true
       return send(route, { user: { id: 'u1', email: 'synthetic@example.test', display_name: 'UI Test', role: 'admin' } }, 201)
     }

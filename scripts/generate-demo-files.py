@@ -1,14 +1,14 @@
 """Create synthetic PDF and DOCX fixtures for parser demos; no real data is used."""
 from pathlib import Path
 
-import fitz
+import pymupdf
 from docx import Document
 
 ROOT = Path(__file__).resolve().parents[1] / "demo_data"
 
-pdf = fitz.open()
+pdf = pymupdf.open()
 page = pdf.new_page()
-page.insert_text((72, 72), "NexusRAG sample PDF\n\nFor HTTP 503 after deployment, check reverse proxy upstream health, service readiness, startup grace period, database pool exhaustion, and failed migrations. Capture request ID, revision, and timestamp before changing a service.")
+page.insert_textbox((72, 72, 520, 760), "NexusRAG sample PDF\n\nFor HTTP 503 after deployment, check reverse proxy upstream health, service readiness, startup grace period, database pool exhaustion, and failed migrations. Capture request ID, revision, and timestamp before changing a service.")
 pdf.save(ROOT / "deployment_checklist.pdf")
 pdf.close()
 

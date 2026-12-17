@@ -1,5 +1,7 @@
 # Windows setup
 
+See the [Windows double-click setup and demo](../START-HERE.md) and [current test results](RELEASE_VALIDATION.md).
+
 ## Requirements
 
 - Windows 10/11 x64, Python 3.11 x64, and Node.js 20.19 or newer.
@@ -18,7 +20,7 @@ Copy-Item .env.example .env
 ./scripts/dev.ps1
 ```
 
-The first command is only for the current PowerShell process. Bootstrap installs Python dependencies and frontend packages, including FAISS CPU and FastEmbed. `new-secrets.ps1` stores strong random values only in ignored `.env`. New installations can use a short `XXXXXX-XXXXXX` first-owner code instead of pasting the long secret. `scripts/dev.ps1` shows this code when first starting an uninitialized install, and `./scripts/show-setup-code.ps1` can show it from the project folder. Setup is restricted to localhost, accepts an 8+ character owner password, and allows only five incorrect code attempts before a temporary lockout. Keep setup codes private. The dev script runs the Alembic migration and starts API/Vite as hidden processes. Before upgrading an existing installation, stop its running backend and back up `data/nexusrag.db` (including the WAL state; use SQLite's online backup API if the database is live). The backend now refuses to start on an outdated or missing revision instead of running with broken session-revocation tables. `/api/v1/health/ready` reports current and expected revisions, with `degraded` status when they differ. Logs go to `data/logs`; stop them with `./scripts/stop.ps1`.
+The first command is only for the current PowerShell process. Bootstrap installs Python dependencies and frontend packages, including FAISS CPU and FastEmbed. `new-secrets.ps1` stores strong random values only in ignored `.env`. New installations can use a short `XXXXXX-XXXXXX` first-owner code instead of pasting the long secret. `scripts/dev.ps1` shows this code when first starting an uninitialized install, and `./scripts/show-setup-code.ps1` can show it from the project folder. Setup is restricted to localhost, accepts a 6+ character owner password, and allows only five incorrect code attempts before a temporary lockout. Keep setup codes private. The dev script runs the Alembic migration and starts API/Vite as hidden processes. Before upgrading an existing installation, stop its running backend and back up `data/nexusrag.db` (including the WAL state; use SQLite's online backup API if the database is live). The backend now refuses to start on an outdated or missing revision instead of running with broken session-revocation tables. `/api/v1/health/ready` reports current and expected revisions, with `degraded` status when they differ. Logs go to `data/logs`; stop them with `./scripts/stop.ps1`.
 
 For local generation, install Ollama separately, then run in a terminal:
 

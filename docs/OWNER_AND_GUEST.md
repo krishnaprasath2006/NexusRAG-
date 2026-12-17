@@ -2,7 +2,7 @@
 
 ## Change the existing owner's email and password in your browser
 
-On your private Windows PC, close any running NexusRAG server and double-click **Set-New-Account.cmd** in the project folder. The launcher builds the UI and uses the existing signed, one-time desktop launch to open the account form. Enter a new email and password (minimum six characters), confirm, and save. Your old credentials and sessions become invalid only when the change succeeds. No old password, Gmail or OTP is required. If already signed in as the owner, use Change owner account in the sidebar. An anonymous or guest browser cannot change the owner. Six-character passwords are permitted for this localhost demo; a longer unique password is safer, especially on shared or enterprise systems.
+On your private Windows PC, close any running NexusRAG server and double-click **Set-New-Account.cmd** in the project folder. The launcher reuses or builds the UI and uses the existing signed, one-time desktop launch to open the account form. Enter a new email and password (minimum six characters), confirm, and save. Your old credentials and sessions become invalid only when the change succeeds. No old password, Gmail or OTP is required. If already signed in as the owner, use Change owner account in the sidebar. An anonymous or guest browser cannot change the owner. Six-character passwords are permitted for this localhost demo; a longer unique password is safer, especially on shared or enterprise systems.
 
 ### Optional terminal utility
 

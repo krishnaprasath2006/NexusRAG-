@@ -1,5 +1,7 @@
 # NexusRAG Edge AI — local release candidate
 
+See the [Windows double-click setup and demo](../START-HERE.md) and [current test results](RELEASE_VALIDATION.md).
+
 Target: a single-machine, offline-first Windows installation with 8 GB RAM and CPU-first local Ollama. This is not a public SaaS deployment, security certification, or assertion of production verification. Existing owner data and secrets remain untouched by the new scripts.
 
 ## Verified baseline and outstanding gates

@@ -1,16 +1,9 @@
 @echo off
-setlocal
-cd /d "%~dp0"
-set "OWNER_SETUP_ON_LAUNCH=true"
-pushd frontend
-call npm.cmd run build
-if errorlevel 1 (
-  popd
-  echo Frontend build failed. No account changes were made.
+setlocal DisableDelayedExpansion
+if not exist "%~dp0scripts\desktop.cmd" (
+  echo Extract the entire NexusRAG ZIP before opening this file.
   pause
   exit /b 1
 )
-popd
-powershell.exe -NoProfile -File "%~dp0scripts\start-workspace.ps1"
-if errorlevel 1 pause
-endlocal
+call "%~dp0scripts\desktop.cmd" account
+exit /b %errorlevel%
