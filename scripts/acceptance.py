@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class Acceptance:
     def __init__(self, port=8011):
-        self.directory = ROOT / 'data' / 'acceptance' / datetime.now().strftime('%Y%m%d-%H%M%S')
+        self.directory = ROOT / 'data' / 'acceptance' / datetime.now().strftime('%Y%m%d-%H%M%S-%f')
         self.directory.mkdir(parents=True)
         self.port = port
         self.url = f'http://127.0.0.1:{port}'
@@ -37,7 +37,8 @@ class Acceptance:
                         MODEL_CACHE_DIR=str(ROOT / 'data' / 'model-cache'), NEXUS_SECRET_KEY=secrets.token_urlsafe(40),
                         NEXUSRAG_BOOTSTRAP_TOKEN=self.token, BACKEND_PORT=str(port),
                         HF_HUB_DISABLE_TELEMETRY='1', DO_NOT_TRACK='1', TOKENIZERS_PARALLELISM='false',
-                        SERVE_FRONTEND='false')
+                        SERVE_FRONTEND='false', MODELS_OFFLINE='true', HF_HUB_OFFLINE='1',
+                        LOCAL_WORKSPACE_LAUNCH='false', OWNER_SETUP_ON_LAUNCH='false', OMP_NUM_THREADS='2')
         self.client = httpx.Client(base_url=self.url, timeout=180, trust_env=False)
         self.process = None
         self.log = None

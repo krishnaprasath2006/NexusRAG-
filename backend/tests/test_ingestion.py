@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import fitz
+import pymupdf
 from docx import Document as WordDocument
 
 from app.ingestion.chunking import make_chunks
@@ -9,7 +9,7 @@ from app.ingestion.parsers import parse_document
 
 def test_pdf_keeps_real_one_based_page_reference(tmp_path: Path):
     path = tmp_path / "sample.pdf"
-    pdf = fitz.open()
+    pdf = pymupdf.open()
     page = pdf.new_page()
     page.insert_text((72, 72), "A synthetic readiness probe returns HTTP 503 when the upstream is unhealthy.")
     pdf.save(path)
@@ -55,7 +55,7 @@ def test_chunker_keeps_source_page_and_overlap():
 
 def test_empty_or_scanned_pdf_is_reported_not_fabricated(tmp_path: Path):
     path = tmp_path / "blank.pdf"
-    pdf = fitz.open()
+    pdf = pymupdf.open()
     pdf.new_page()
     pdf.save(path)
     pdf.close()

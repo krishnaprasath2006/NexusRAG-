@@ -18,6 +18,8 @@ os.environ.setdefault("DO_NOT_TRACK", "1")
 
 @lru_cache(maxsize=1)
 def _model():
+    import onnxruntime
+    onnxruntime.disable_telemetry_events()
     from fastembed import TextEmbedding
 
     settings.model_cache_dir.mkdir(parents=True, exist_ok=True)

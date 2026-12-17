@@ -138,6 +138,8 @@ _rerank_lock = threading.RLock()
 class OnnxReranker:
     """MiniLM cross-encoder using the already installed ONNX runtime, without PyTorch."""
     def __init__(self):
+        import onnxruntime
+        onnxruntime.disable_telemetry_events()
         from fastembed.rerank.cross_encoder import TextCrossEncoder
         model = settings.reranker_model
         # Explicit compatibility alias for the old configuration; expose this in settings.

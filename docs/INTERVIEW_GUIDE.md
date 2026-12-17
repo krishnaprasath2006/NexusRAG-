@@ -1,8 +1,10 @@
 # Interview guide
 
+See the [Windows double-click setup and demo](../START-HERE.md) and [current test results](RELEASE_VALIDATION.md).
+
 ## 60-second explanation
 
-“NexusRAG Edge is a private, local-first knowledge and incident assistant for support teams. It parses internal PDFs, runbooks, and policies into source-aware passages, combines BGE dense retrieval with SQLite FTS5 and reciprocal-rank fusion, filters results by knowledge-base membership before reranking, and asks a small local model for citation-grounded answers. If the sources are weak, it abstains. I built durable indexing, version-aware deletion, private search shards, a bounded corrective retrieval graph, and a labeled evaluation path so the system can be inspected and measured instead of relying on a PDF-chat demo.”
+“NexusRAG Edge is a private, local-first knowledge and incident assistant for support teams. It parses internal PDFs, runbooks, and policies into source-aware passages, combines BGE dense retrieval with SQLite FTS5 and reciprocal-rank fusion, filters results by knowledge-base membership before reranking, and asks a small local model to select passage IDs. The server quotes those passages and attaches verified source links. If the sources are weak, it abstains. I built durable indexing, version-aware deletion, private search shards, a bounded corrective retrieval graph, and a labeled evaluation path so the system can be inspected and measured instead of relying on a PDF-chat demo.”
 
 ## 3–5 minute demo
 

@@ -142,6 +142,12 @@ def bootstrap(payload: BootstrapRequest, request: Request, db: Session = Depends
     if not (is_code or is_legacy):
         record_setup_failure(request)
         raise HTTPException(status_code=403, detail={"code": "invalid_bootstrap_token", "message": "Incorrect code. Run scripts/show-setup-code.ps1 in PowerShell."})
+    # Two valid first-run tabs must not both create installation owners.
+    db.rollback()
+    db.execute(text("BEGIN IMMEDIATE"))
+    if db.scalar(select(User.id).limit(1)) is not None:
+        db.rollback()
+        raise HTTPException(409, detail={"code": "already_initialized", "message": "This install already has an owner."})
     clear_setup_failures(request)
     user = User(email=payload.email, password_hash=hash_password(payload.password), display_name=payload.display_name.strip(), role="admin")
     db.add(user)
@@ -433,9 +439,9 @@ def get_source(document_id: str, chunk_id: str | None = None, user: User = Depen
     source_text = chunk.text
     if chunk.page_number:
         try:
-            import fitz
+            import pymupdf
 
-            with fitz.open(version.file_path) as pdf:
+            with pymupdf.open(version.file_path) as pdf:
                 if 0 < chunk.page_number <= pdf.page_count:
                     source_text = pdf[chunk.page_number - 1].get_text("text").strip() or chunk.text
         except Exception:
@@ -629,6 +635,24 @@ async def send_chat_message(session_id: str, payload: ChatMessageCreate, request
     db.add(user_message)
     db.commit()
     result = await answer_query(db, user, session.kb_id, payload.query, mode=payload.mode)
+    # A model call can take minutes. Revalidate the session, membership and
+    # source versions under the write lock before saving or returning evidence.
+    db.rollback()
+    db.execute(text("BEGIN IMMEDIATE"))
+    user = get_current_user(request, db)
+    session = _chat_session(db, session_id, user)
+    cited = {item["chunk_id"] for item in result["citations"]}
+    if cited:
+        current_ids = set(db.scalars(
+            select(Chunk.id).join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
+            .join(Document, DocumentVersion.document_id == Document.id)
+            .where(Chunk.id.in_(cited), Document.kb_id == session.kb_id,
+                   Document.current_version == DocumentVersion.version, Document.status == "indexed",
+                   visible_document_filter(user.id, user.role == "admin"))
+        ))
+        if current_ids != cited:
+            raise HTTPException(409, detail={"code": "source_changed",
+                                             "message": "A source changed during generation. Ask again."})
     assistant_message = Message(session_id=session_id, role="assistant", content=result["answer"], model_id=result["model"], latency_ms=result["latency_ms"])
     db.add(assistant_message)
     db.flush()

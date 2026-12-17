@@ -53,6 +53,10 @@ def _context_evidence(items: list[Evidence]) -> list[Evidence]:
     budget = settings.rag_context_chars
     selected = []
     for item in items:
+        # A heading alone cannot substantiate an answer. Keep it searchable,
+        # but spend the limited generation budget on actual source material.
+        if re.fullmatch(r"#{1,6}[^\n]+", item.text.strip()):
+            continue
         used = min(len(item.text), max(0, budget))
         if not used:
             break
@@ -60,7 +64,7 @@ def _context_evidence(items: list[Evidence]) -> list[Evidence]:
             continue
         selected.append(replace(item, text=item.text[:used]))
         budget -= used
-        if budget <= 0:
+        if budget <= 0 or len(selected) >= 4:
             break
     return selected
 

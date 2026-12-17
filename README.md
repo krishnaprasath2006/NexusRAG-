@@ -1,10 +1,16 @@
 # NexusRAG Edge AI
 
-An offline-first, local knowledge and incident assistant for small teams. It keeps document originals, embeddings, search indexes, and chat records on the machine running the app. Answers are generated only by a localhost Ollama service and include citations back to authorized source passages.
+An offline-first, local knowledge and incident assistant for small teams. It keeps document originals, embeddings, search indexes, and chat records on the machine running the app. A local Ollama model selects from authorized passages. The server displays the source text with citations and rejects invalid selections.
 
 This repository is a production-oriented prototype, not a security certification. See [Security](docs/SECURITY.md) and [Windows setup](docs/WINDOWS_SETUP.md) before indexing private material.
 
-## Quick start (Windows PowerShell)
+## Start on Windows
+
+[Start here](START-HERE.md) for a browser-only account setup and a 90-second interview demo. Open Ollama, double-click **Prepare-Models.cmd** once while online, then double-click **Open-NexusRAG.cmd**. Use **Stop-NexusRAG.cmd** to shut down. Use **Set-New-Account.cmd** for a private installation with an existing owner.
+
+The compiled ZIP needs Python 3.11 x64 with the Windows py launcher and Ollama. A source checkout also needs Node.js 24. No credentials, model weights or private documents are bundled.
+
+## Developer setup (Windows PowerShell)
 
 Requirements: Python 3.11 x64, Node.js 20.19+ (tested design target; current frontend uses Vite 8), and optionally Ollama. GitHub Actions validates the backend test suite, frontend production build, and Chromium UI smoke using synthetic API fixtures. Real-model performance and user-device compatibility require local verification.
 
@@ -18,7 +24,7 @@ Copy-Item .env.example .env
 
 Set the generated values in `.env`. In another terminal, run `ollama pull qwen2.5:1.5b-instruct-q4_K_M` and `ollama serve`. For the optional Balanced profile, use `qwen2.5:3b` only after reviewing its distinct Qwen license terms. The Lite model registry reports a 986 MB download; downloaded model files are not included here. Initial package and model downloads need internet. After they are cached, ordinary search and inference use localhost services.
 
-Open <http://127.0.0.1:5173>. First run: create your owner with a name, email and password (8+ characters), and enter the short one-time code printed by `scripts/dev.ps1` or shown by `./scripts/show-setup-code.ps1`. The code is derived from the existing strong local secret; there is no need to paste the long token from `.env`. Legacy long tokens still work. Setup is available only on localhost before an owner exists. Nothing is seeded with fake usage counts or credentials.
+Open <http://127.0.0.1:5173>. First run: create your owner with a name, email and password (6+ characters), and enter the short one-time code printed by `scripts/dev.ps1` or shown by `./scripts/show-setup-code.ps1`. The code is derived from the existing strong local secret; there is no need to paste the long token from `.env`. Legacy long tokens still work. Setup is available only on localhost before an owner exists. Nothing is seeded with fake usage counts or credentials.
 
 ## Compiled local release (Windows)
 
@@ -79,7 +85,7 @@ The model weights are not bundled. The user must download them explicitly. No ge
 
 ## Limits and verification status
 
-GitHub CI passed 26 backend tests, the frontend TypeScript/production build, and a real Chromium UI smoke that uses synthetic API responses (December 13, 2026). Prior Windows verification ran isolated PDF/FAISS/FTS5/Ollama acceptance checks; see `docs/VERIFICATION_REPORT.md` for their results and limitations. The current commit has not been retested with real Ollama on the user's physical laptop. There is no production security certification or 8 GB RAM performance guarantee.
+See [release validation](docs/RELEASE_VALIDATION.md) for the current local test run, the 31-question benchmark and its limitations. Earlier reports describe older revisions.
 
 ## Interview summary
 

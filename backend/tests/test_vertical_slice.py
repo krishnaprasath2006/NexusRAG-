@@ -1,7 +1,7 @@
 from io import BytesIO
 from pathlib import Path
 
-import fitz
+import pymupdf
 import numpy as np
 from docx import Document as WordDocument
 from sqlalchemy import select, text
@@ -14,7 +14,7 @@ from .conftest import bootstrap_owner, csrf
 
 
 def _pdf_bytes() -> bytes:
-    pdf = fitz.open()
+    pdf = pymupdf.open()
     pdf.new_page().insert_text((72, 72), "Page one is introductory text for the synthetic guide.")
     pdf.new_page().insert_text((72, 72), "Runtime alert RUNTIME-43 points to an unhealthy upstream readiness probe.")
     data = pdf.tobytes()

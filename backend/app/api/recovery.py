@@ -18,7 +18,7 @@ from email.message import EmailMessage
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,7 @@ from app.core.config import settings
 from app.core.security import COOKIE_NAME, hash_password, verify_csrf
 from app.db.models import AuditEvent, PasswordResetCode, User
 from app.db.session import get_db
+from app.schemas import NewPassword
 
 router = APIRouter(prefix="/api/v1/auth")
 logger = logging.getLogger("nexusrag.recovery")
@@ -52,9 +53,8 @@ class RecoveryRequest(BaseModel):
         return value
 
 
-class RecoveryConfirm(RecoveryRequest):
+class RecoveryConfirm(RecoveryRequest, NewPassword):
     code: str = Field(pattern=r"^[0-9]{6}$", min_length=6, max_length=6)
-    password: str = Field(min_length=6, max_length=200)
 
 
 def recovery_configured() -> bool:
@@ -126,6 +126,8 @@ def request_reset(payload: RecoveryRequest, request: Request, background: Backgr
     require_local_recovery(request)
     if not allow_request():
         raise HTTPException(429, detail={"code": "recovery_rate_limited", "message": "Too many recovery requests. Try again in 15 minutes."})
+    # Serialize address lookup with local owner rotation, including code issuance.
+    db.execute(text("BEGIN IMMEDIATE"))
     user = db.scalar(select(User).where(User.email == payload.email, User.is_active.is_(True)))
     if user is not None:
         now = int(time.time())
@@ -150,6 +152,8 @@ def request_reset(payload: RecoveryRequest, request: Request, background: Backgr
 @router.post("/password-reset/confirm")
 def confirm_reset(payload: RecoveryConfirm, request: Request, db: Session = Depends(get_db)):
     require_local_recovery(request)
+    # Serialize address lookup with local owner rotation, including code issuance.
+    db.execute(text("BEGIN IMMEDIATE"))
     user = db.scalar(select(User).where(User.email == payload.email, User.is_active.is_(True)))
     if user is not None:
         now = int(time.time())

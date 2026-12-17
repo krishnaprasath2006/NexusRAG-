@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.owner_credentials import rotate_owner_credentials
-from app.core.security import COOKIE_NAME, CSRF_COOKIE, get_current_user, password_binding, verify_csrf
+from app.core.security import COOKIE_NAME, CSRF_COOKIE, clear_login_failures, get_current_user, password_binding, verify_csrf
 from app.db.models import User
 from app.db.session import get_db
 
@@ -49,6 +49,7 @@ def change_owner(payload: NewOwnerCredentials, request: Request,
                                  expected_owner_id=owner_id, expected_binding=binding)
     except ValueError as exc:
         raise HTTPException(400, detail={"code": "credentials_rejected", "message": str(exc)}) from None
+    clear_login_failures(request)
     response = JSONResponse({"changed": True})
     response.delete_cookie(COOKIE_NAME, path="/", secure=settings.app_env == "production", httponly=True, samesite="strict")
     response.delete_cookie(CSRF_COOKIE, path="/", secure=settings.app_env == "production", samesite="strict")

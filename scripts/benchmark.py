@@ -21,7 +21,11 @@ def main():
     parser.add_argument('--generation-limit', type=int, default=31)
     parser.add_argument('--port', type=int, default=8012)
     parser.add_argument('--enable-reranker', action='store_true', help='Measure optional cached reranker (more RAM)')
+    parser.add_argument('--method', choices=('dense', 'hybrid', 'adaptive', 'hybrid_rerank'),
+                        help='Limit generation to one method. Retrieval still measures every enabled method.')
     args = parser.parse_args()
+    if args.method == 'hybrid_rerank' and not args.enable_reranker:
+        parser.error('--method hybrid_rerank requires --enable-reranker')
     if not 1 <= args.generation_limit <= 31:
         parser.error('--generation-limit must be between 1 and 31')
     test = Acceptance(args.port)
@@ -97,6 +101,8 @@ def main():
         if args.enable_reranker:
             configurations.insert(2, ('hybrid_rerank','advanced'))
         for method, mode in configurations:
+            if args.method and args.method != method:
+                continue
             rows = []
             for index,(query,label) in enumerate(selected):
                 session = test.call('POST','/chat/sessions',201,json={'kb_id':kb})['id']
@@ -106,8 +112,13 @@ def main():
                 for citation in answer['citations']:
                     response = test.client.get(citation['viewer_url'])
                     if response.status_code == 200: evidence.append(response.json()['highlight'])
-                claims = [re.sub(r'\[S\d+\]', '', part).strip() for part in answer['answer'].split('\n\n')] if not answer['abstained'] else []
-                supported = bool(claims) and all(any(normalize(claim) in normalize(source) for source in evidence) for claim in claims) if not answer['abstained'] else True
+                by_id = {c['source_id']: text for c, text in zip(answer['citations'], evidence)}
+                supported = True
+                if not answer['abstained']:
+                    parts = answer['answer'].split('\n\n')
+                    matches = [re.fullmatch(r'(.+?)\s+\[(S\d+)\]', part, re.S) for part in parts]
+                    supported = bool(parts) and len(evidence) == len(answer['citations']) and all(
+                        m and normalize(m[1]) and normalize(m[1]) in normalize(by_id.get(m[2], '')) for m in matches)
                 terms = label['answer_terms']
                 coverage = sum(term.lower() in answer['answer'].lower() for term in terms)/len(terms) if terms else None
                 rows.append({'query':query['query'], 'answer':answer['answer'], 'abstained':answer['abstained'],
@@ -140,17 +151,18 @@ def main():
         report['sampled_backend_and_ollama_peak_rss_mib']=round(max(samples),2) if samples else 'NOT MEASURED'
         report['sampled_min_system_available_mib']=round(min(available_samples),2) if available_samples else 'NOT MEASURED'
         test.stop()
+        test.client.close()
         test.save()
         lines=['# Local benchmark', '',f"Status: {report['status']}",f"Timestamp: {report['timestamp']}",'',report['measurement'],'',report['correctness_method'],'']
         lines += ['| Configuration | Recall@5 | Recall@10 | Precision@5 | MRR@10 | Retrieval p50 ms |','|---|---:|---:|---:|---:|---:|']
         for method in report.get('retrieval',{}).get('methods',[]):
-            lines.append('| '+' | '.join(str(method.get(k,'NOT MEASURED')) for k in ('method','recall_at_5','recall_at_10','precision_at_5','mrr_at_10','latency_p50_ms'))+' |')
+            lines.append('| '+' | '.join(str(method[k]) if method.get(k) is not None else 'NOT MEASURED' for k in ('method','recall_at_5','recall_at_10','precision_at_5','mrr_at_10','latency_p50_ms'))+' |')
         lines += ['', '| Configuration | Reference-term coverage | Abstention accuracy | Exact quote support | E2E p50 ms | E2E p95 ms |','|---|---:|---:|---:|---:|---:|']
         for method,data in report['methods'].items():
             lines.append('| '+method+' | '+' | '.join(str(data.get(k,'NOT MEASURED')) for k in ('reference_term_coverage','abstention_correctness','exact_quote_support','end_to_end_p50_ms','end_to_end_p95_ms'))+' |')
         lines += ['',f"Sampled backend + Ollama peak RSS: {report['sampled_backend_and_ollama_peak_rss_mib']} MiB.",
                   f"Minimum sampled system available memory: {report['sampled_min_system_available_mib']} MiB.",
-                  f"Optional reranker enabled: {args.enable_reranker}. Retrieval results labeled hybrid_rerank do not include reranking when disabled.",
+                  f"Optional reranker enabled: {args.enable_reranker}. Disabled configurations are left unmeasured.",
                   'First-token latency and human semantic correctness: NOT MEASURED.',
                   'See JSON for every query, model digest, hardware, package versions, and inference token rates.']
         (test.directory/'report.md').write_text('\n'.join(lines),encoding='utf-8')

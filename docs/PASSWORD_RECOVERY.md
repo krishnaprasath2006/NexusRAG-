@@ -40,7 +40,7 @@ Use ssl for implicit TLS or starttls for a TLS upgrade; no plaintext SMTP is sup
 
 ## Reset a password
 
-Open http://127.0.0.1:8000 (or your configured UI URL), click Forgot password, enter your existing registered email, click Send OTP. Enter the six-digit email code, then set and confirm a password of at least 12 characters. Sign in with the new password. The request message does not disclose whether an email is registered. Check inbox/spam and server logs if delivery fails; the UI cannot guarantee a provider accepted or delivered the message.
+Open http://127.0.0.1:8000 (or your configured UI URL), click Forgot password, enter your existing registered email, click Send OTP. Enter the six-digit email code, then set and confirm a password of at least 6 characters. Sign in with the new password. The request message does not disclose whether an email is registered. Check inbox/spam and server logs if delivery fails; the UI cannot guarantee a provider accepted or delivered the message.
 
 If you forgot the registered email too, the local OS owner can run the read-only scripts/list-accounts.py with the project's Python interpreter. There is no unauthenticated browser account listing or password recovery bypass. If the registered address is inaccessible, email OTP cannot recover that account.
 

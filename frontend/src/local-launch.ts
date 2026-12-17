@@ -4,7 +4,9 @@ import { api, type User } from './api'
 // A module-level promise prevents React StrictMode from exchanging it twice.
 const hash = new URLSearchParams(window.location.hash.slice(1))
 const grant = hash.get('workspace')
-if (grant) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+const setup = hash.get('setup') ?? ''
+export const setupCode = /^[A-F0-9]{6}-[A-F0-9]{6}$/.test(setup) ? setup : ''
+if (grant || setup) window.history.replaceState(window.history.state, '', window.location.pathname + (window.location.search === '?desktop=1' ? '' : window.location.search))
 let exchange: Promise<{ user: User; open_account_setup?: boolean }> | undefined
 
 export function consumeLocalLaunch(): Promise<{ user: User; open_account_setup?: boolean }> | undefined {

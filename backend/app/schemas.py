@@ -1,10 +1,20 @@
 from pydantic import BaseModel, Field, field_validator
 
 
-class BootstrapRequest(BaseModel):
+class NewPassword(BaseModel):
+    password: str = Field(min_length=6, max_length=200)
+
+    @field_validator("password")
+    @classmethod
+    def nonempty_password(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Enter a password containing visible characters")
+        return value
+
+
+class BootstrapRequest(NewPassword):
     bootstrap_token: str = Field(min_length=12, max_length=200)
     email: str = Field(min_length=3, max_length=320)
-    password: str = Field(min_length=6, max_length=200)
     display_name: str = Field(min_length=1, max_length=120)
 
     @field_validator("email")
@@ -29,9 +39,8 @@ class LoginRequest(BaseModel):
         return value
 
 
-class AdminUserCreate(BaseModel):
+class AdminUserCreate(NewPassword):
     email: str = Field(min_length=3, max_length=320)
-    password: str = Field(min_length=6, max_length=200)
     display_name: str = Field(min_length=1, max_length=120)
 
     @field_validator("email")

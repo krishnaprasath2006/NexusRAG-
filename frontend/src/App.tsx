@@ -4,10 +4,10 @@ import {
   FileSearch2, Gauge, KeyRound, LibraryBig, LogOut, MessageSquareText, Plus, Search,
   Settings2, ShieldCheck, Siren, SlidersHorizontal, Sparkles, Upload, UsersRound, X,
 } from 'lucide-react'
-import { api, type ChatMessage, type Citation, type DocumentRow, type Job, type KnowledgeBase, type User } from './api'
+import { api, ApiError, type ChatMessage, type Citation, type DocumentRow, type Job, type KnowledgeBase, type User } from './api'
 
 import { PasswordRecovery } from './PasswordRecovery'
-import { consumeLocalLaunch } from './local-launch'
+import { consumeLocalLaunch, setupCode } from './local-launch'
 
 type View = 'overview' | 'documents' | 'chat' | 'incidents' | 'evaluation' | 'access' | 'settings'
 type ChatSessionRow = { id: string; kb_id: string; title: string; updated_at: string }
@@ -116,7 +116,7 @@ function App() {
         if (launch) {
           try {
             const result = await launch
-            if (active) { setUser(result.user); setAuth('ready'); setError('') }
+            if (active && !result.open_account_setup) { setUser(result.user); setAuth('ready'); setError('') }
             return
           } catch (cause) {
             if (active) { setError(messageOf(cause)); setAuth('login') }
@@ -200,10 +200,15 @@ function App() {
   }
 
   async function signOut() {
-    try { await api('/auth/logout', { method: 'POST' }) } catch { /* local cookie may already be expired */ }
-    workspaceRevision.current += 1
-    workspaceRequest.current += 1
-    setUser(null); setKnowledgeBases([]); setKbId(''); setMessages([]); setAuth('login'); setView('overview')
+    try { await api('/auth/logout', { method: 'POST' }) }
+    catch (cause) {
+      if (!(cause instanceof ApiError && cause.status === 401)) {
+        setError('Sign-out could not be confirmed. Check the server and try again.')
+        return
+      }
+    }
+    // Discard all private component state, including pending requests and modal content.
+    window.location.replace('/')
   }
 
   async function createKb(name: string, description = '') {
@@ -254,10 +259,20 @@ function App() {
     event.preventDefault()
     const text = query.trim()
     if (!text || !kbId || busy) return
+    if (text.length < 2) { setError('Enter at least two characters.'); return }
     setBusy(true); setError(''); setQuery('')
     const next: ChatMessage[] = [...messages, { id: `local-${Date.now()}`, role: 'user', content: text, citations: [] }]
     setMessages(next)
     try {
+      if (chatMode === 'search') {
+        const hits = await api<{ results: Array<Citation & { text: string }> }>('/search', {
+          method: 'POST', body: { kb_id: kbId, query: text, mode: 'hybrid', top_k: 4 },
+        })
+        const matches = hits.results.map(item => ({ ...item, snippet: item.text.slice(0, 480) }))
+        const content = matches.length ? 'Closest source passages · search only' : 'No indexed passages available.'
+        setMessages([...next, { id: 'search-' + Date.now(), role: 'assistant', content, citations: matches }])
+        return
+      }
       let id = chatId
       if (!id) {
         const created = await api<{ id: string }>('/chat/sessions', { method: 'POST', body: { kb_id: kbId, title: 'New conversation' } })
@@ -268,8 +283,11 @@ function App() {
       setMessages((current) => [...current, message])
       const sessions = await api<ChatSessionRow[]>('/chat/sessions')
       setChatSessions(sessions.filter((item) => item.kb_id === kbId))
-    } catch (cause) { setError(messageOf(cause)) }
-    finally { setBusy(false) }
+    } catch (cause) {
+      setError(messageOf(cause))
+      setQuery(text)
+      setMessages(messages)
+    } finally { setBusy(false) }
   }
 
   async function submitIncident(event: FormEvent<HTMLFormElement>) {
@@ -343,8 +361,8 @@ function App() {
         </nav>
         <div className="sidebar-foot">
           <div className="privacy-card"><ShieldCheck size={18} /><div><strong>Stays on this device</strong><span>Search and inference use localhost.</span></div></div>
-          {user?.role === 'admin' && <a className="button button-secondary button-wide guest-entry" href="/?account=1">Change owner account</a>}
-          <button className="profile-row" onClick={signOut} title="Sign out">
+          {user?.role === 'admin' && <a className="button button-secondary button-wide guest-entry owner-action" href="/?account=1" aria-label="Change owner account"><KeyRound size={16}/><span>Change owner account</span></a>}
+          <button aria-label="Sign out" className="profile-row" onClick={signOut} title="Sign out">
             <span className="avatar">{user?.display_name?.slice(0, 1).toUpperCase() ?? 'U'}</span>
             <span className="profile-copy"><strong>{user?.display_name}</strong><small>{user?.role === 'admin' ? 'Install owner' : user?.email}</small></span>
             <LogOut size={16} />
@@ -357,7 +375,7 @@ function App() {
           <div className="mobile-brand"><span className="brand-glyph">N</span><strong>NexusRAG</strong></div>
           <div className="breadcrumbs"><span>Workspace</span><span className="crumb-separator">/</span><strong>{title}</strong></div>
           <div className="topbar-tools">
-            {knowledgeBases.length > 0 && <label className="kb-picker"><BookOpenText size={15} /><select aria-label="Knowledge base" value={kbId} onChange={(event) => setKbId(event.target.value)}>{knowledgeBases.map((kb) => <option key={kb.id} value={kb.id}>{kb.name}</option>)}</select><ChevronDown size={13} /></label>}
+            {knowledgeBases.length > 0 && <label className="kb-picker"><BookOpenText size={15} /><select disabled={busy} aria-label="Knowledge base" value={kbId} onChange={(event) => setKbId(event.target.value)}>{knowledgeBases.map((kb) => <option key={kb.id} value={kb.id}>{kb.name}</option>)}</select><ChevronDown size={13} /></label>}
             <div className={`local-status ${model?.connected && model.model_available ? 'good' : 'quiet'}`} title={model?.connected ? `${model.model} on localhost${model.model_available ? '' : ' (model tag unavailable)'}` : 'Local model is not connected'}><span className="status-dot" />{model?.connected && model.model_available ? 'Local' : 'Model offline'}</div>
           </div>
         </header>
@@ -365,7 +383,7 @@ function App() {
         <main className="content-area">
           <div className="page-heading"><div><h1>{title}</h1><p>{subtitle}</p></div>
             {view === 'documents' && canEdit && <button className="button button-primary" onClick={() => document.getElementById('document-input')?.click()}><Upload size={16} /> Add documents</button>}
-            {view === 'chat' && chatId && <button className="button button-secondary" onClick={deleteChat}>Delete conversation</button>}
+            {view === 'chat' && chatId && <button className="button button-secondary" disabled={busy} onClick={deleteChat}>Delete conversation</button>}
           </div>
           {(error || notice) && <div className={`notice ${error ? 'notice-error' : ''}`} role={error ? 'alert' : 'status'}><span>{error || notice}</span><button onClick={dismissNotice} aria-label="Dismiss"><X size={16} /></button></div>}
 
@@ -391,9 +409,10 @@ function AuthScreen({ mode, error, busy, onSubmit }: { mode: 'login' | 'bootstra
   const [recovering, setRecovering] = useState(false)
   const showRecovery = mode === 'login' && recovering
   return <div className="auth-screen"><div className="auth-story"><div className="brand-lockup"><span className="brand-glyph">N</span><div><strong>NexusRAG</strong><small>Edge archive</small></div></div><div className="auth-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="signal-core"><span /><span /><span /><span /></div><div className="art-tag art-tag-a">source / 04</div><div className="art-tag art-tag-b">local only</div></div><div className="auth-story-copy"><h1>Knowledge with a clear source.</h1><p>A private archive for the pages, policies, and runbooks your team already trusts.</p></div><div className="auth-footer">Your documents and questions stay on this machine.</div></div>
-    <section className="auth-panel"><div className="auth-form-wrap"><span className="auth-mark"><KeyRound size={18} /></span><h2>{showRecovery ? 'Reset your password' : mode === 'bootstrap' ? 'Create your workspace' : 'Welcome back'}</h2><p>{showRecovery ? 'Verify your registered email with a one-time code.' : mode === 'bootstrap' ? 'One-time setup. Use the short code printed by your local terminal.' : 'Sign in to your private knowledge workspace.'}</p>
+    <section className="auth-panel"><div className="auth-form-wrap"><span className="auth-mark"><KeyRound size={18} /></span><h2>{showRecovery ? 'Reset your password' : mode === 'bootstrap' ? 'Create your workspace' : 'Welcome back'}</h2><p>{showRecovery ? 'Verify your registered email with a one-time code.' : mode === 'bootstrap' ? setupCode ? 'Create the owner account for this computer.' : 'Open the desktop launcher to pair this browser, or enter your local setup code.' : 'Sign in to your private knowledge workspace.'}</p>
       {showRecovery ? <PasswordRecovery onBack={() => setRecovering(false)} /> : <form className="form-stack" onSubmit={onSubmit}>
-        {mode === 'bootstrap' && <>
+        {mode === 'bootstrap' && setupCode && <input type="hidden" name="bootstrap_token" value={setupCode} />}
+        {mode === 'bootstrap' && !setupCode && <>
           <Field label="One-time setup code"><input name="bootstrap_token" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} required minLength={12} maxLength={200} placeholder="XXXXXX-XXXXXX" aria-describedby="setup-help" /></Field>
           <div className="setup-help" id="setup-help">
             <span>Find your code: open PowerShell in the project folder and run</span>
@@ -413,7 +432,7 @@ function AuthScreen({ mode, error, busy, onSubmit }: { mode: 'login' | 'bootstra
           <a className="button button-secondary button-wide guest-entry" href="/?account=1">Set new owner account</a>
           <a className="button button-secondary button-wide guest-entry" href="/?guest=1">Continue as Guest</a>
           <p className="guest-entry-note">Explore sample documents and AI chat in a separate, restricted demo.</p>
-          <div className="setup-help"><span>On your own Windows PC, open the workspace directly with:</span><code>.\scripts\start-workspace.ps1</code></div>
+
         </>}
       </form>}
       <div className="auth-assurance"><ShieldCheck size={16} /> Login uses a local session. Optional email recovery requires internet.</div>
@@ -477,10 +496,10 @@ function DocumentsView({ documents, jobs, canEdit, privateUpload, setPrivateUplo
       <input id="document-input" type="file" accept=".pdf,.docx,.md,.txt,.csv" multiple disabled={!canEdit} onChange={(event) => { if (event.target.files?.length) onFiles(event.target.files); event.target.value = '' }} />
       <div className="upload-icon"><Upload size={20} /></div><div><strong>{canEdit ? 'Drop source documents here' : 'You have read access'}</strong><p>{canEdit ? 'PDF, DOCX, Markdown, text, or CSV · up to 25 MB each' : 'Ask an owner or editor if you need to add a source.'}</p></div>
       {canEdit && <button type="button" className="button button-secondary" onClick={() => document.getElementById('document-input')?.click()}>Browse files</button>}
-      {canEdit && <label className="private-toggle"><input type="checkbox" checked={privateUpload} onChange={(event) => setPrivateUpload(event.target.checked)} /><span>Only I can see these files</span></label>}
+      {canEdit && <label className="private-toggle"><input type="checkbox" checked={privateUpload} onChange={(event) => setPrivateUpload(event.target.checked)} /><span>Private to me and the app admin</span></label>}
     </section>
     {jobs.length > 0 && <section className="job-list" aria-label="Indexing progress"><div className="section-heading"><div><h2>Indexing progress</h2><p>Progress is saved locally and resumes after a restart.</p></div></div>{jobs.map((job) => <div className={`job-strip ${job.state === 'failed' ? 'job-failed' : ''}`} key={job.id}><span className={job.state === 'queued' || job.state === 'running' ? 'loading-ring' : 'job-state-dot'} /><div className="job-copy"><strong>{job.filename}</strong><p>{job.error || (job.state === 'completed' ? 'Index ready to search.' : job.state === 'queued' ? 'Waiting for the local worker.' : 'Extracting source text and building the local search index.')}</p>{job.state === 'running' && <div className="job-progress-track"><span style={{ width: `${job.progress}%` }} /></div>}</div><span className={`job-live ${job.state === 'failed' ? 'job-live-failed' : ''}`}>{job.state === 'completed' ? 'Ready' : job.state === 'failed' ? 'Failed' : `${job.progress}%`}</span></div>)}</section>}
-    <div className="section-heading documents-list-heading"><div><h2>Source documents</h2><p>{documents.length} available in this knowledge base</p></div><span className="format-note">Original files stay private on disk</span></div>
+    <div className="section-heading documents-list-heading"><div><h2>Source documents</h2><p>{documents.length} available in this knowledge base</p></div><span className="format-note">Original files are stored locally</span></div>
     <DocumentList documents={documents} canEdit={canEdit} onDelete={onDelete} onReindex={onReindex} onSource={onSource} />
     {documents.length === 0 && <div className="empty-inline"><FileSearch2 size={22} /><strong>No documents yet</strong><span>Add a source to create searchable passages.</span></div>}
   </div>
@@ -502,12 +521,12 @@ function DocumentList({ documents, canEdit = false, compact = false, onDelete, o
 function ChatView({ messages, sessions, currentSessionId, onSelectSession, onNewChat, query, setQuery, mode, setMode, busy, citations, onSubmit, onSource, onAsk }: { messages: ChatMessage[]; sessions: ChatSessionRow[]; currentSessionId: string; onSelectSession: (session: ChatSessionRow) => void; onNewChat: () => void; query: string; setQuery: (value: string) => void; mode: string; setMode: (value: string) => void; busy: boolean; citations: Citation[]; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onSource: (item: Citation) => void; onAsk: (value: string) => void }) {
   return <div className="chat-layout">
     <section className="chat-column">
-      <div className="chat-history-bar"><label><span>Conversation</span><select value={currentSessionId} onChange={(event) => { if (!event.target.value) { onNewChat(); return }; const session = sessions.find((item) => item.id === event.target.value); if (session) onSelectSession(session) }} aria-label="Choose a conversation"><option value="">New conversation</option>{sessions.map((session) => <option key={session.id} value={session.id}>{session.title}</option>)}</select><ChevronDown size={14} /></label><button type="button" className="text-button" onClick={onNewChat}><Plus size={15} />New chat</button></div>
+      <div className="chat-history-bar"><label><span>Conversation</span><select disabled={busy} value={currentSessionId} onChange={(event) => { if (!event.target.value) { onNewChat(); return }; const session = sessions.find((item) => item.id === event.target.value); if (session) onSelectSession(session) }} aria-label="Choose a conversation"><option value="">New conversation</option>{sessions.map((session) => <option key={session.id} value={session.id}>{session.title}</option>)}</select><ChevronDown size={14} /></label><button type="button" className="text-button" disabled={busy} onClick={onNewChat}><Plus size={15} />New chat</button></div>
       <div className="conversation-scroll">
         {messages.length === 0 ? <div className="chat-empty"><span className="chat-empty-mark"><MessageSquareText size={22} /></span><h2>Ask a question. Follow the evidence.</h2><p>Answers come from documents you can access. If the archive cannot support one, it will say so.</p><div className="suggested-prompts"><button onClick={() => onAsk('What should I check first when a deployment returns 503?')}><span>01</span><div><strong>Deployment check</strong><small>What to inspect after a 503 response</small></div><ArrowUpRight size={15} /></button><button onClick={() => onAsk('What is the documented process to rotate staging credentials?')}><span>02</span><div><strong>Find a procedure</strong><small>Locate a step-by-step runbook</small></div><ArrowUpRight size={15} /></button></div></div> : messages.map((message) => <article className={`message ${message.role}`} key={message.id}><div className="message-avatar">{message.role === 'user' ? 'Y' : <span>N</span>}</div><div className="message-body"><div className="message-meta"><strong>{message.role === 'user' ? 'You' : 'NexusRAG'}</strong>{message.latency_ms != null && <span>{message.latency_ms} ms</span>}</div><p>{message.content}</p>{message.role === 'assistant' && message.citations.length > 0 && <div className="citation-inline">{message.citations.map((item) => <button key={item.chunk_id} onClick={() => onSource(item)}><span>{item.source_id}</span>{item.filename} · {locationText(item)}</button>)}</div>}{message.role === 'assistant' && message.citations.length === 0 && message.content.includes('[S') && <div className="removed-source-note">A cited source was removed or is no longer available.</div>}</div></article>)}
         {busy && <div className="assistant-thinking"><span className="loading-ring" />Searching accessible passages…</div>}
       </div>
-      <form className="composer" onSubmit={onSubmit}><div className="composer-tools"><label>Retrieval mode<select value={mode} onChange={(event) => setMode(event.target.value)}><option value="hybrid">Hybrid</option><option value="dense">Dense only</option><option value="advanced">Advanced</option></select></label><span><ShieldCheck size={14} /> Local model · source-only</span></div><div className="composer-input"><textarea value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ask a question about this knowledge base…" aria-label="Your question" rows={2} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} /><button className="send-button" disabled={busy || !query.trim()} aria-label="Send question"><ArrowUpRight size={19} /></button></div><div className="composer-caption">Answers can be incomplete. Open each citation to verify the original passage.</div></form>
+      <form className="composer" onSubmit={onSubmit}><div className="composer-tools"><label>Retrieval mode<select disabled={busy} value={mode} onChange={(event) => setMode(event.target.value)}><option value="hybrid">Hybrid</option><option value="dense">Dense only</option><option value="advanced">Advanced</option><option value="agentic">Adaptive</option><option value="search">Search only</option></select></label><span><ShieldCheck size={14} /> {mode === 'search' ? 'No LLM · unsaved' : 'Local model · source-only'}</span></div><div className="composer-input"><textarea disabled={busy} maxLength={4000} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ask a question about this knowledge base…" aria-label="Your question" rows={2} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} /><button className="send-button" disabled={busy || !query.trim()} aria-label="Send question"><ArrowUpRight size={19} /></button></div><div className="composer-caption">{mode === 'search' ? 'Open a ranked match to read the original text. Search results are not saved to history.' : 'Open each citation to verify the source. If Ollama is offline, choose Search only.'}</div></form>
     </section>
     <EvidenceRail citations={citations} onSource={onSource} />
   </div>

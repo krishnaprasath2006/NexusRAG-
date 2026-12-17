@@ -1,5 +1,7 @@
 # NexusRAG Edge AI — Verification Report
 
+Historical notes. See the [Windows double-click setup and demo](../START-HERE.md) and [current test results](RELEASE_VALIDATION.md).
+
 Date: 2026-12-13. Verification used the existing Windows environment. No secrets, live user documents, or current database rows were exposed. No migration was applied to the existing database.
 
 ## Results
